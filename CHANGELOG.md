@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI: a release dispatch takes optional `item` and `includes` inputs (sdlc 0.23.0), so a release PR carries its work-item id and lists the items it ships.
+
 ## [1.72.1] - 2026-11-25
 
 ### Fixed
