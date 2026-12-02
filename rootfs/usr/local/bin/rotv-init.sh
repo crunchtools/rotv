@@ -14,15 +14,20 @@ for i in {1..30}; do
   sleep 1
 done
 
+# Admin work goes over the unix socket, where root is postgres; TCP takes
+# passwords only, and postgres has none (rotv-pg-auth.sh, a2180)
+export PGHOST=/run/postgresql
+APP_PGUSER=${PGUSER:-rotv_app}
+
 echo "Creating database..."
 cd /app
-psql -h localhost -U postgres -d postgres -c "CREATE DATABASE rotv;" 2>/dev/null || echo "Database already exists"
+psql -U postgres -d postgres -c "CREATE DATABASE rotv;" 2>/dev/null || echo "Database already exists"
 # Umami analytics (#637) keeps its own database; its Prisma migrations own the schema
-psql -h localhost -U postgres -d postgres -c "CREATE DATABASE umami;" 2>/dev/null || echo "Umami database already exists"
+psql -U postgres -d postgres -c "CREATE DATABASE umami;" 2>/dev/null || echo "Umami database already exists"
 
 if [ -f /tmp/seed-data.sql ]; then
   echo "Importing seed data (schema + data)..."
-  psql -h localhost -U postgres -d rotv -f /tmp/seed-data.sql
+  psql -U postgres -d rotv -f /tmp/seed-data.sql
   echo "Seed data imported"
 fi
 
@@ -36,7 +41,7 @@ MIGRATION_COUNT=0
 for migration in /app/migrations/[0-9]*.sql; do
   [ -f "$migration" ] || continue
   MIGRATION_NAME=$(basename "$migration")
-  psql -h localhost -U postgres -d rotv -f "$migration" > /tmp/migration_output.txt 2>&1
+  psql -U postgres -d rotv -f "$migration" > /tmp/migration_output.txt 2>&1
   grep -E '^psql:.*: (ERROR|WARNING):|^(DETAIL|HINT):' /tmp/migration_output.txt \
     | sed -E "s#^psql:[^:]*/([^/:]*):#\1:#; s#^(DETAIL|HINT):#$MIGRATION_NAME: &#" || true
   MIGRATION_COUNT=$((MIGRATION_COUNT + 1))
@@ -45,7 +50,7 @@ echo "$MIGRATION_COUNT migrations applied"
 
 # Clean stale jobs (e.g. imported from seed data snapshots taken mid-job)
 echo "Cleaning stale job state..."
-psql -h localhost -U postgres -d rotv <<'CLEANUP' 2>/dev/null || true
+psql -U postgres -d rotv <<'CLEANUP' 2>/dev/null || true
 UPDATE news_job_status SET status = 'cancelled', completed_at = NOW()
 WHERE status IN ('running', 'queued') AND created_at < NOW() - INTERVAL '1 hour';
 
@@ -55,10 +60,13 @@ AND created_on < NOW() - INTERVAL '1 hour';
 CLEANUP
 echo "Stale jobs cleaned"
 
+# Last, so the role owns what the migrations just created
+PGUSER=$APP_PGUSER /usr/local/bin/rotv-db-roles.sh
+
 # Post-migration setup for auth bypass (test mode)
 if [ "$BYPASS_AUTH" = "true" ] || [ "$NODE_ENV" = "test" ]; then
   echo "Setting up auth bypass for test mode..."
-  psql -h localhost -U postgres -d rotv <<'EOF'
+  psql -U postgres -d rotv <<'EOF'
 -- Create test admin user for auth bypass
 INSERT INTO users (id, email, name, oauth_provider, oauth_provider_id, is_admin, role)
 VALUES (999, 'test-admin@rotv.local', 'Test Admin', 'test', '999', true, 'admin')

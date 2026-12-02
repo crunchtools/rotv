@@ -194,7 +194,7 @@ const pool = new Pool({
   host: process.env.PGHOST || 'localhost',
   port: process.env.PGPORT || 5432,
   database: process.env.PGDATABASE || 'rotv',
-  user: process.env.PGUSER || 'postgres',
+  user: process.env.PGUSER || 'rotv',
   password: process.env.PGPASSWORD,
   // Background jobs use up to 10 concurrent connections; reserve headroom for API requests
   max: 20,
@@ -3067,7 +3067,7 @@ async function start() {
 
   await setupAiSearchDefaults();
 
-  const connectionString = `postgresql://${process.env.PGUSER || 'rotv'}:${process.env.PGPASSWORD}@${process.env.PGHOST || 'localhost'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'rotv'}`;
+  const connectionString = `postgresql://${encodeURIComponent(process.env.PGUSER || 'rotv')}:${encodeURIComponent(process.env.PGPASSWORD)}@${process.env.PGHOST || 'localhost'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'rotv'}`;
 
   try {
     await initJobScheduler(connectionString);

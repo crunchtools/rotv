@@ -9,3 +9,6 @@ absent /etc/systemd/system/rotv-dev-ui.service
 # RHEL's nodejs-npm bundles a vulnerable cross-spawn; npm is npm 11 in /usr/local
 exec /usr/local/bin/npm
 absent /usr/lib/node_modules_22/npm
+# Postgres checks passwords and the app is no superuser (a2180)
+exec /usr/local/bin/rotv-pg-auth.sh
+exec /usr/local/bin/rotv-db-roles.sh

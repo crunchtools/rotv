@@ -84,6 +84,9 @@ build_args = { BUILD_ENV = "test" }
 # Ready once rotv-init has created the database. The backend cannot start
 # until setup writes its environment file, and the seed is INSERT-only: the
 # backend creates the schema on its first start, so it seeds after that.
+# rotv-init runs again after each step that writes the environment file or
+# creates objects as postgres: it sets the app role's password from that file
+# and hands the role what the migrations made (rotv-db-roles.sh, a2180).
 [tool.sdlc.ci.backend]
 kind = "command"
 systemd = true
@@ -96,11 +99,11 @@ ready = ["systemctl", "is-active", "--quiet", "rotv-init"]
 setup = [
   ["bash", "/repo/tests/ci/check-logging.sh"],
   ["bash", "/repo/tests/ci/write-environment.sh"],
-  ["systemctl", "restart", "rotv-backend"],
+  ["systemctl", "restart", "rotv-init", "rotv-backend"],
   ["bash", "/repo/tests/ci/wait-for-api.sh"],
   ["psql", "-U", "postgres", "-d", "rotv", "-f", "/repo/backend/tests/fixtures/test-seed-data.sql"],
   ["bash", "/repo/tests/ci/apply-migrations.sh"],
-  ["systemctl", "restart", "rotv-backend"],
+  ["systemctl", "restart", "rotv-init", "rotv-backend"],
   ["bash", "/repo/tests/ci/wait-for-api.sh"],
 ]
 argv = ["npm", "--prefix", "/app", "test"]
@@ -121,7 +124,7 @@ image = "localhost/rotv:ci"
 ready = ["systemctl", "show", "--property=Version"]
 setup = [
   ["bash", "/repo/tests/ci/write-environment.sh"],
-  ["systemctl", "restart", "rotv-backend", "umami"],
+  ["systemctl", "restart", "rotv-init", "rotv-backend", "umami"],
 ]
 argv = ["bash", "/repo/tests/image/boot.sh", "--here", "app"]
 

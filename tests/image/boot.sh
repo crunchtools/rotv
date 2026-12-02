@@ -50,8 +50,8 @@ if [ "$image" = --here ]; then
   in_ctr() { "$@"; }
 else
   envfile=$(mktemp)
-  # umami's setup waits for a PGPASSWORD (prod sets one in rotv.env). The test
-  # database is fresh and local-trust, so any per-run value will do.
+  # umami's setup waits for a PGPASSWORD (prod sets one in rotv.env). rotv-init
+  # makes it the app role's password, so any per-run value will do.
   printf '%s\n' "DISABLE_LIVE_BOAT_TRACKER=true" \
     "PGPASSWORD=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$envfile"
   trap '"$engine" rm -f "$name" >/dev/null 2>&1 || true; rm -f "$envfile"' EXIT
@@ -77,6 +77,7 @@ fi
 
 fail=0
 check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then echo "ok   $d"; else echo "FAIL $d"; fail=1; fi; }
+not() { ! "$@"; }
 
 # One deadline for the whole boot: a broken image fails in minutes, not
 # one timeout per unit. Stop early once every unit is up or any has failed.
@@ -100,6 +101,25 @@ check "postgresql accepting connections" in_ctr sh -c "$pg_check"
 for p in $procs; do
   check "process $p running" in_ctr pgrep -x "$p"
 done
+
+# Postgres checks passwords (a2180): over TCP the app role needs its own, the
+# superuser cannot log in at all, and the app role is no superuser.
+if [ "$profile" = app ]; then
+  # The app's role and password as its units read them (the image's own
+  # PGUSER is postgres, for admin work over the socket)
+  pgapp() { in_ctr sh -c "unset PGUSER; set -a; . /etc/rotv/environment; set +a; u=\${PGUSER:-rotv_app}; $1"; }
+  tcp() { pgapp "PGPASSWORD=$1 psql -X -w -h $2 -U $3 -d rotv -tAc 'SELECT 1'"; }
+  admin_is() { pgapp "[ \"\$(echo \"$1\" | psql -X -h /run/postgresql -U postgres -d postgres -tA -v u=\"\$u\")\" = $2 ]"; }
+  check "app role logs in over 127.0.0.1 with its password" tcp '"$PGPASSWORD"' 127.0.0.1 '"$u"'
+  check "app role logs in over ::1 with its password" tcp '"$PGPASSWORD"' ::1 '"$u"'
+  check "app role refused over 127.0.0.1 with no password" not tcp "''" 127.0.0.1 '"$u"'
+  check "app role refused over ::1 with no password" not tcp "''" ::1 '"$u"'
+  check "app role refused with a wrong password" not tcp "wrong-$$" 127.0.0.1 '"$u"'
+  check "postgres refused over TCP" not tcp '"$PGPASSWORD"' 127.0.0.1 postgres
+  check "app role is not a superuser" admin_is "SELECT rolsuper FROM pg_roles WHERE rolname = :'u'" f
+  check "no superuser keeps a password" admin_is "SELECT count(*) FROM pg_authid WHERE rolsuper AND rolpassword IS NOT NULL" 0
+  check "app role owns the rotv database" admin_is "SELECT pg_get_userbyid(datdba) = :'u' FROM pg_database WHERE datname = 'rotv'" t
+fi
 
 # The backend can lag its unit going active by a few seconds
 for u in $urls; do
