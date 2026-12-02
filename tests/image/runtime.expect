@@ -10,7 +10,6 @@ exec /usr/pgsql-17/bin/pg_isready
 exec /usr/local/bin/pg_ctl
 exec /usr/local/bin/pg_isready
 exec /usr/bin/node
-exec /usr/local/bin/npm
 exec /root/.cache/ms-playwright/chromium-*/chrome-linux*/chrome
 enabled postgresql
 enabled rotv-init
