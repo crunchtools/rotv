@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.73.0] - 2026-12-02
+
 ### Security
 
 - cross-spawn 7.0.6 → 7.1.2 (root and backend) and ws 7.5.13 → 7.5.14 (backend), clearing a critical command-injection and a high memory-exhaustion advisory.
