@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chromium } from 'playwright';
-import { showCarouselViaSwipe } from './utils/uiHelpers.js';
+import { showCarouselViaSwipe, clickUnobstructedMarker } from './utils/uiHelpers.js';
 
 /**
  * Issue #63 Regression Tests
@@ -108,7 +108,7 @@ describe('Issue #63 Regression Tests', () => {
       // Wait for markers and click one
       await page.waitForSelector('.leaflet-marker-icon', { timeout: 10000 });
       await page.waitForTimeout(500);
-      await page.locator('.leaflet-marker-icon').first().click();
+      await clickUnobstructedMarker(page);
 
       // Wait for sidebar and transition to complete (0.3s CSS transition)
       await page.waitForSelector('.sidebar.open.peek', { timeout: 10000 });
@@ -141,7 +141,7 @@ describe('Issue #63 Regression Tests', () => {
 
       // Wait for markers and click one
       await page.waitForSelector('.leaflet-marker-icon', { timeout: 10000 });
-      await page.locator('.leaflet-marker-icon').first().click();
+      await clickUnobstructedMarker(page);
 
       // Wait for sidebar, then trigger navigation so the carousel renders
       await page.waitForSelector('.sidebar.open', { timeout: 10000 });
