@@ -9,10 +9,10 @@
 # falls back to trust. rotv-init still finishes, so the image boots before the
 # environment file is mounted (the publish gate boots it so).
 set -euo pipefail
-role=${PGUSER:-rotv}
+role=${PGUSER:-rotv_app}
 
 if [ "$role" = postgres ]; then
-  echo "rotv-db-roles: PGUSER=postgres, but the app must not connect as the superuser. Set PGUSER=rotv in /etc/rotv/environment." >&2
+  echo "rotv-db-roles: PGUSER=postgres, but the app must not connect as the superuser. Set PGUSER=rotv_app in /etc/rotv/environment." >&2
   exit 1
 fi
 if ! [[ $role =~ ^[a-z_][a-z0-9_]*$ ]]; then
@@ -22,6 +22,14 @@ fi
 
 # The admin path: the unix socket, where root is postgres (rotv-pg-auth.sh)
 adm() { PGHOST=/run/postgresql PGUSER=postgres psql -X -q -v ON_ERROR_STOP=1 -v role="$role" "$@"; }
+
+# The cluster's bootstrap superuser (initdb -U, oid 10) can never lose
+# SUPERUSER, so it cannot be the app's role. Production's cluster was made
+# with initdb -U rotv, hence the default rotv_app.
+if [ "$(adm -d postgres -tAc "SELECT oid = 10 FROM pg_roles WHERE rolname = '$role'")" = t ]; then
+  echo "rotv-db-roles: PGUSER=$role is this cluster's bootstrap superuser and cannot be demoted. Set PGUSER=rotv_app in /etc/rotv/environment." >&2
+  exit 1
+fi
 
 if [ -n "${PGPASSWORD:-}" ]; then
   # \getenv keeps the password out of argv
@@ -38,6 +46,14 @@ SELECT format('CREATE ROLE %I', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles 
 ALTER ROLE :"role" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD NULL;
 SQL
 fi
+
+# No superuser logs in with a password: the admin path is the socket, by
+# peer, and a password left over from the trust days would now be honored
+# over TCP.
+adm -d postgres <<'SQL'
+SELECT format('ALTER ROLE %I PASSWORD NULL', rolname) FROM pg_authid
+WHERE rolsuper AND rolpassword IS NOT NULL \gexec
+SQL
 
 for db in rotv umami; do
   adm -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'" | grep -q 1 || continue

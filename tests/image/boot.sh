@@ -107,7 +107,7 @@ done
 if [ "$profile" = app ]; then
   # The app's role and password as its units read them (the image's own
   # PGUSER is postgres, for admin work over the socket)
-  pgapp() { in_ctr sh -c "unset PGUSER; set -a; . /etc/rotv/environment; set +a; u=\${PGUSER:-rotv}; $1"; }
+  pgapp() { in_ctr sh -c "unset PGUSER; set -a; . /etc/rotv/environment; set +a; u=\${PGUSER:-rotv_app}; $1"; }
   tcp() { pgapp "PGPASSWORD=$1 psql -X -w -h $2 -U $3 -d rotv -tAc 'SELECT 1'"; }
   admin_is() { pgapp "[ \"\$(echo \"$1\" | psql -X -h /run/postgresql -U postgres -d postgres -tA -v u=\"\$u\")\" = $2 ]"; }
   check "app role logs in over 127.0.0.1 with its password" tcp '"$PGPASSWORD"' 127.0.0.1 '"$u"'
@@ -117,6 +117,7 @@ if [ "$profile" = app ]; then
   check "app role refused with a wrong password" not tcp "wrong-$$" 127.0.0.1 '"$u"'
   check "postgres refused over TCP" not tcp '"$PGPASSWORD"' 127.0.0.1 postgres
   check "app role is not a superuser" admin_is "SELECT rolsuper FROM pg_roles WHERE rolname = :'u'" f
+  check "no superuser keeps a password" admin_is "SELECT count(*) FROM pg_authid WHERE rolsuper AND rolpassword IS NOT NULL" 0
   check "app role owns the rotv database" admin_is "SELECT pg_get_userbyid(datdba) = :'u' FROM pg_database WHERE datname = 'rotv'" t
 fi
 

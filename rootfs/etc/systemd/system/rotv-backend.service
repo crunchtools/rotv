@@ -13,7 +13,7 @@ Environment=STATIC_PATH=/app/public
 Environment=PGHOST=localhost
 Environment=PGPORT=5432
 Environment=PGDATABASE=rotv
-Environment=PGUSER=rotv
+Environment=PGUSER=rotv_app
 # X display from rotv-display.service, for the headed browser in humanBrowser.js
 Environment=DISPLAY=:0
 EnvironmentFile=-/etc/rotv/environment

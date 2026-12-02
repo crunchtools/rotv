@@ -17,7 +17,7 @@ done
 # Admin work goes over the unix socket, where root is postgres; TCP takes
 # passwords only, and postgres has none (rotv-pg-auth.sh, a2180)
 export PGHOST=/run/postgresql
-APP_PGUSER=${PGUSER:-rotv}
+APP_PGUSER=${PGUSER:-rotv_app}
 
 echo "Creating database..."
 cd /app

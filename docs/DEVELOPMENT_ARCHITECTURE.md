@@ -457,7 +457,7 @@ PRODUCTION_CONTAINER=rootsofthevalley.org
 PGHOST=localhost
 PGPORT=5432
 PGDATABASE=rotv
-PGUSER=rotv
+PGUSER=rotv_app
 PGPASSWORD=rotv
 ```
 

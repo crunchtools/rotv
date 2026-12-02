@@ -219,7 +219,7 @@ TWITTER_USERNAME=$TWITTER_USERNAME
 TWITTER_PASSWORD=$TWITTER_PASSWORD
 IMAGE_SERVER_URL=$IMAGE_SERVER_URL
 MCP_ADMIN_TOKEN=$MCP_ADMIN_TOKEN
-PGUSER=${PGUSER:-rotv}
+PGUSER=${PGUSER:-rotv_app}
 PGPASSWORD=${PGPASSWORD:-$(throwaway_pgpassword)}
 PGDATABASE=${PGDATABASE:-rotv}
 NEWSLETTER_SEND_ENABLED=${NEWSLETTER_SEND_ENABLED:-false}
@@ -235,10 +235,11 @@ ENVFILE
         fi
 
         # Before a2180 the file named postgres, the superuser, which the app
-        # may no longer connect as: rotv-init stops on it.
-        if grep -q '^PGUSER=postgres$' ~/.rotv/environment-dev; then
-            echo "Setting PGUSER=rotv in ~/.rotv/environment-dev (the app no longer connects as postgres)"
-            sed -i 's/^PGUSER=postgres$/PGUSER=rotv/' ~/.rotv/environment-dev
+        # may no longer connect as: rotv-init stops on it. A cluster made by
+        # initdb -U rotv has rotv as its bootstrap superuser, so the app is rotv_app.
+        if grep -qE '^PGUSER=(postgres|rotv)$' ~/.rotv/environment-dev; then
+            echo "Setting PGUSER=rotv_app in ~/.rotv/environment-dev (the app no longer connects as postgres)"
+            sed -i 's/^PGUSER=\(postgres\|rotv\)$/PGUSER=rotv_app/' ~/.rotv/environment-dev
         fi
 
         # Use host network for default instance, bridge network for alternate ports
