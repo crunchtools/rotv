@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- cross-spawn 7.0.6 → 7.1.2 (root and backend) and ws 7.5.13 → 7.5.14 (backend), clearing a critical command-injection and a high memory-exhaustion advisory.
+
 ### Changed
 
 - The base and image-server Containerfiles no longer carry hand-set `version` labels (1.1.0 and 0.1.0) that never moved with releases; the constitution's R2 now holds web apps' Containerfile labels to the CHANGELOG at release.
