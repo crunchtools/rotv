@@ -1,6 +1,6 @@
 [Unit]
 Description=Roots of The Valley Backend API Server
-After=postgresql.service rotv-display.service
+After=postgresql.service rotv-display.service rotv-init.service
 Wants=rotv-display.service
 Requires=postgresql.service
 

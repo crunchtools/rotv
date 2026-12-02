@@ -161,7 +161,7 @@ case "${1:-help}" in
                 # Pull data from production
                 echo "Running pg_dump on production container: $PRODUCTION_CONTAINER"
                 ssh -p "$PRODUCTION_PORT" root@"$PRODUCTION_HOST" \
-                    "podman exec $PRODUCTION_CONTAINER pg_dump -U rotv --clean --if-exists --no-owner --no-acl rotv" \
+                    "podman exec $PRODUCTION_CONTAINER pg_dump -U postgres --clean --if-exists --no-owner --no-acl rotv" \
                     > "$SEED_DATA_FILE"
 
                 if [ $? -eq 0 ]; then
@@ -483,7 +483,7 @@ ENVFILE
         # --no-acl: Don't include access privileges
         echo "Running pg_dump on production container: $PRODUCTION_CONTAINER"
         ssh -p "$PRODUCTION_PORT" root@"$PRODUCTION_HOST" \
-            "podman exec $PRODUCTION_CONTAINER pg_dump -U rotv --clean --if-exists --no-owner --no-acl rotv" \
+            "podman exec $PRODUCTION_CONTAINER pg_dump -U postgres --clean --if-exists --no-owner --no-acl rotv" \
             > "$SEED_DATA_FILE"
 
         if [ $? -eq 0 ]; then
