@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.74.0] - 2026-12-02
+
 ### Security
 
 - The bundled Postgres checks passwords (a2180). Its client authentication had
