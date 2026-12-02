@@ -1,5 +1,17 @@
 # What the app image and the dev image built on it both need at runtime
-include base
+# The base layers, from crunchtools/rotv-base (its own contract checks them
+# there); these are the ones the app runs on
+include rhsm-clean
+exec /usr/pgsql-17/bin/pg_ctl
+exec /usr/pgsql-17/bin/postgres
+exec /usr/pgsql-17/bin/initdb
+exec /usr/pgsql-17/bin/psql
+exec /usr/pgsql-17/bin/pg_isready
+exec /usr/local/bin/pg_ctl
+exec /usr/local/bin/pg_isready
+exec /usr/bin/node
+exec /usr/local/bin/npm
+exec /root/.cache/ms-playwright/chromium-*/chrome-linux*/chrome
 enabled postgresql
 enabled rotv-init
 enabled rotv-backend
