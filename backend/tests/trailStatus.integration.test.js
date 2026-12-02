@@ -22,13 +22,10 @@ describe('Trail Status Integration Tests', () => {
   const EAST_RIM_NAME = 'East Rim Trail';
 
   beforeAll(async () => {
-    pool = new Pool({
-      host: 'localhost',
-      port: 5432,
-      database: 'rotv',
-      user: 'postgres',
-      password: 'rotv'
-    });
+    // pg takes PGHOST/PGUSER/PGDATABASE from the image: postgres on the unix
+    // socket, by peer as root. TCP takes passwords only, and postgres has
+    // none (a2180), so nothing here names a host, user or password.
+    pool = new Pool();
 
     // Ensure East Rim Trail exists with the correct status_url
     // This is required test data for MTB trail status feature
