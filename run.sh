@@ -116,40 +116,11 @@ ENV_ARGS=""
 [ -n "$NEWSLETTER_SEND_ENABLED" ] && ENV_ARGS="$ENV_ARGS -e NEWSLETTER_SEND_ENABLED=$NEWSLETTER_SEND_ENABLED"
 
 case "${1:-help}" in
-    build-base)
-        echo "Building base container image..."
-        echo "This contains PostgreSQL, Node.js, and Playwright (rarely changes)"
-        podman build --security-opt label=disable -f Containerfile.base -t "$BASE_IMAGE_NAME" .
-        echo ""
-        echo "✓ Base image built: $BASE_IMAGE_NAME"
-        echo "You can now run: ./run.sh build"
-        ;;
-
     build)
         echo "Building application container image..."
-        # Check if base image exists locally
-        if ! podman image exists "$BASE_IMAGE_NAME"; then
-            echo "Base image not found locally, pulling from quay.io..."
-            if ! podman pull "$BASE_IMAGE_NAME"; then
-                echo ""
-                echo "⚠ Base image not found on quay.io"
-                echo "Building base image locally (this will take longer)..."
-                podman build --security-opt label=disable -f Containerfile.base -t "$BASE_IMAGE_NAME" .
-            fi
-        fi
-        podman build --security-opt label=disable --build-arg BASE_IMAGE="$BASE_IMAGE_NAME" -t "$IMAGE_NAME" .
-        ;;
-
-    build-all)
-        echo "Building both base and application images..."
-        echo ""
-        echo "=== Building base image ==="
-        podman build --security-opt label=disable -f Containerfile.base -t "$BASE_IMAGE_NAME" .
-        echo ""
-        echo "=== Building application image ==="
-        podman build --security-opt label=disable --build-arg BASE_IMAGE="$BASE_IMAGE_NAME" -t "$IMAGE_NAME" .
-        echo ""
-        echo "✓ Both images built successfully"
+        # The base comes from crunchtools/rotv-base, named in the
+        # Containerfile's FROM; podman pulls it when it is not here.
+        podman build --security-opt label=disable -t "$IMAGE_NAME" .
         ;;
 
     start)
@@ -308,17 +279,7 @@ ENVFILE
 
         # Build test image with Playwright browsers (BUILD_ENV=test)
         echo "Building test container image with Playwright..."
-        if ! podman image exists "$BASE_IMAGE_NAME"; then
-            echo "Base image not found locally, pulling from quay.io..."
-            if ! podman pull "$BASE_IMAGE_NAME"; then
-                echo ""
-                echo "⚠ Base image not found on quay.io"
-                echo "Building base image locally (this will take longer)..."
-                podman build --security-opt label=disable -f Containerfile.base -t "$BASE_IMAGE_NAME" .
-            fi
-        fi
         podman build --security-opt label=disable \
-            --build-arg BASE_IMAGE="$BASE_IMAGE_NAME" \
             --build-arg BUILD_ENV=test \
             -t "${IMAGE_NAME}:test" .
 
@@ -547,19 +508,6 @@ ENVFILE
         podman push "$IMAGE_NAME"
         ;;
 
-    push-base)
-        echo "Pushing base image to quay.io..."
-        podman push "$BASE_IMAGE_NAME"
-        ;;
-
-    push-all)
-        echo "Pushing both images to quay.io..."
-        echo "Pushing base image..."
-        podman push "$BASE_IMAGE_NAME"
-        echo "Pushing application image..."
-        podman push "$IMAGE_NAME"
-        echo "✓ Both images pushed"
-        ;;
 
     dev-ui)
         # Vite dev server with HMR, proxying API calls to the running dev container.
@@ -699,8 +647,6 @@ ENVFILE
         echo ""
         echo "BUILD COMMANDS"
         echo "  build          Build app image (~60s, pulls base from quay.io)"
-        echo "  build-base     Build base image locally (PostgreSQL, Node.js, Playwright)"
-        echo "  build-all      Build both base and app images from scratch"
         echo ""
         echo "DEVELOPMENT COMMANDS"
         echo "  start          Start container with ephemeral storage + seed data"
@@ -729,8 +675,6 @@ ENVFILE
         echo ""
         echo "DEPLOYMENT COMMANDS"
         echo "  push           Push app image to quay.io/crunchtools/rotv"
-        echo "  push-base      Push base image to quay.io/crunchtools/rotv-base"
-        echo "  push-all       Push both images to quay.io"
         echo ""
         echo "QUICK START"
         echo "  1. ./run.sh build       # Build container image"

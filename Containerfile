@@ -1,22 +1,26 @@
 # Roots of The Valley — single-stage build
-# When BASE_IMAGE=rotv-base, infrastructure layers are pre-baked (fast CI builds)
-# When BASE_IMAGE=ubi10-core, everything builds from scratch (local dev)
+# FROM crunchtools/rotv-base at its moving tag: the infrastructure layers are
+# pre-baked there, and sdlc's parent poll rebuilds this image when it moves.
 
-ARG BASE_IMAGE=quay.io/crunchtools/ubi10-core:latest
-FROM ${BASE_IMAGE}
+FROM quay.io/crunchtools/rotv-base:latest
 
 LABEL maintainer="fatherlinux <scott.mccarty@crunchtools.com>"
 LABEL description="Roots of The Valley - Cuyahoga Valley National Park destination explorer"
 
 # Install Node.js and Playwright/Chromium system dependencies
 # No RHSM needed — all packages in UBI + pgdg repos
-# When using rotv-base, these are already installed (cache hit / no-op)
-RUN dnf install -y nodejs npm rsyslog \
+# When using rotv-base, these are already installed (cache hit / no-op).
+# npm is rotv-base's npm 11 in /usr/local, never RHEL's nodejs-npm, which bundles
+# cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m): the build stops if either is not so.
+ENV NPM_CONFIG_PREFIX=/usr/local
+RUN dnf install -y --setopt=install_weak_deps=False nodejs rsyslog \
     nspr nss alsa-lib atk cups-libs gtk3 \
     libXcomposite libXdamage libXrandr libxkbcommon \
     mesa-libgbm pango libdrm \
     libxshmfence libX11 libXext libXfixes \
-    && dnf clean all
+    && dnf clean all \
+    && test -x /usr/local/bin/npm \
+    && test ! -e /usr/lib/node_modules_22/npm
 
 # Install Playwright globally with Chromium (pinned to match backend/package.json)
 RUN npm install -g playwright@1.65.1 && npx playwright install chromium

@@ -21,14 +21,14 @@ admin   ──/stats/share/rotv, /stats/api/* (isAdmin)───┤
 
 ## Build
 
-Umami is built in a stage of `Containerfile.base` from the pinned upstream tag
+Umami is built in a stage of crunchtools/rotv-base's `Containerfile` from the pinned upstream tag
 (`UMAMI_VERSION`, currently 3.4.0). The stage uses the same ubi10-core userland
 as the runtime, and mirrors upstream's Dockerfile builder and runner stages.
 `BASE_PATH=/stats` is baked into the Next.js build. The output lands in `/opt/umami`
 of `rotv-base`, so ordinary app builds never rebuild it. Upgrading Umami means
-changing the ARGs in `Containerfile.base`. Merging that change triggers
-`container-base.yml`, and its `rotv-base-updated` dispatch then rebuilds the
-app, gated before the app moves.
+changing the ARGs there, which Renovate proposes. A rotv-base release publishes
+a new digest, and Renovate opens a rotv pull request moving the app's `FROM` to
+it, so the app's checks judge the new base before the app moves.
 
 Local builds from plain `ubi10-core` have no `/opt/umami`.
 `umami.service` has `ConditionPathExists=/opt/umami/server.js` and simply

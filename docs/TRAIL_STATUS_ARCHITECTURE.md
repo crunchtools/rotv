@@ -76,7 +76,7 @@ All paths produce text that feeds into the same Gemini prompt. The rest of the p
 
 **Playwright + Readability (Twitter/X, Park Websites)**
 
-Most status URLs are rendered via `contentExtractor.js` (Playwright + Readability + Turndown), which produces clean markdown for Gemini to analyze. Playwright and Chromium browsers are installed in the **base container image** (`Containerfile.base`) to optimize build times:
+Most status URLs are rendered via `contentExtractor.js` (Playwright + Readability + Turndown), which produces clean markdown for Gemini to analyze. Playwright and Chromium browsers are installed in the **base container image** (crunchtools/rotv-base) to optimize build times:
 - Base image installs Playwright globally and downloads Chromium browsers (~400MB)
 - Base image records the installed version in `/etc/playwright-version`
 - App image installs the matching Playwright npm package version
