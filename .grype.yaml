@@ -1,7 +1,7 @@
 # container-scan's accepted findings (sdlc mounts this repo, so grype reads it).
 #
 # a1546: these three sit in Umami's Prisma install under /opt/umami, which comes
-# from rotv-base, not from this repo's lockfiles. Containerfile.base now installs
+# from rotv-base, not from this repo's lockfiles. crunchtools/rotv-base now installs
 # prisma 7.10.1 and floors effect, which clears all three, but a pull request
 # builds FROM quay.io/crunchtools/rotv-base:latest, and the base is only rebuilt
 # by the image job after merge. Each rule names the exact vulnerable version, so

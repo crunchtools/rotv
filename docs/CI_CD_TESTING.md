@@ -56,7 +56,7 @@ the same thing locally with `.sdlc/bin/sdlc ci`.
 The `backend` check runs the backend suite where the backend runs:
 
 ```
-1. Build localhost/rotv:test with BASE_IMAGE=quay.io/crunchtools/rotv-base:latest
+1. Build localhost/rotv:test FROM quay.io/crunchtools/rotv-base:latest
    and BUILD_ENV=test (the backend-image check)
 2. Boot it under systemd, with no network; ready once rotv-init is active
 3. tests/ci/write-environment.sh writes /etc/rotv/environment (a per-run
