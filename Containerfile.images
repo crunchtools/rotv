@@ -73,7 +73,6 @@ FROM quay.io/crunchtools/ubi10-core:latest
 
 LABEL maintainer="fatherlinux <scott.mccarty@crunchtools.com>"
 LABEL description="Image Server - PostgreSQL + pgvector + FastAPI for ROTV"
-LABEL version="0.1.0"
 
 # postgresql-server requires RHSM
 RUN --mount=type=secret,id=activation_key \

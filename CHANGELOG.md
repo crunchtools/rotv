@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The base and image-server Containerfiles no longer carry hand-set `version` labels (1.1.0 and 0.1.0) that never moved with releases; the constitution's R2 now holds web apps' Containerfile labels to the CHANGELOG at release.
 - CI: a release dispatch takes optional `item` and `includes` inputs (sdlc 0.23.0), so a release PR carries its work-item id and lists the items it ships.
 
 ## [1.72.1] - 2026-11-25
