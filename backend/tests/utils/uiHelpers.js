@@ -96,3 +96,30 @@ export async function openPoiViaPermalink(page, baseUrl, { filter = () => true, 
   }
   return null;
 }
+
+/**
+ * Click a map marker that is in the viewport and on top at its own center.
+ * The first marker can sit under a neighbour or the phone's bottom nav, so
+ * `.first().click()` timed out with "intercepts pointer events" (a2203).
+ * Waits for the map to stop animating; skips clusters, which zoom, not open.
+ * @param {import('playwright').Page} page
+ * @returns {Promise<void>}
+ */
+export async function clickUnobstructedMarker(page) {
+  const handle = await page.waitForFunction(() => {
+    if (document.querySelector('.leaflet-zoom-anim')) return null;
+    const markers = [...document.querySelectorAll('.leaflet-marker-icon')];
+    const i = markers.findIndex(m => {
+      if (m.classList.contains('marker-cluster')) return false;
+      const r = m.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+      return document.elementFromPoint(x, y) === m;
+    });
+    // waitForFunction wants a truthy value, and index 0 is not
+    return i >= 0 ? { i } : null;
+  }, null, { timeout: 10000 });
+  const { i } = await handle.jsonValue();
+  await page.locator('.leaflet-marker-icon').nth(i).click();
+}

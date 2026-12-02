@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chromium } from 'playwright';
-import { showCarouselViaSwipe, openPoiViaPermalink, hasNeighborInView } from './utils/uiHelpers.js';
+import { showCarouselViaSwipe, openPoiViaPermalink, hasNeighborInView, clickUnobstructedMarker } from './utils/uiHelpers.js';
 
 // .more-info-link only renders when more_info_link is set, so open a POI that has one.
 const openPoiWithMoreInfo = (page, baseUrl) => openPoiViaPermalink(page, baseUrl, {
@@ -391,7 +391,7 @@ describe('UI Integration Tests', () => {
       // Wait for map markers and click one to open sidebar
       await page.waitForSelector('.leaflet-marker-icon', { timeout: 10000 });
       await page.waitForTimeout(1000);
-      await page.locator('.leaflet-marker-icon').first().click();
+      await clickUnobstructedMarker(page);
 
       // Wait for sidebar to open and transition to settle
       await page.waitForSelector('.sidebar.open', { timeout: 10000 });
@@ -489,7 +489,7 @@ describe('UI Integration Tests', () => {
       // Wait for map markers and click one to open sidebar
       await page.waitForSelector('.leaflet-marker-icon', { timeout: 10000 });
       await page.waitForTimeout(1000);
-      await page.locator('.leaflet-marker-icon').first().click();
+      await clickUnobstructedMarker(page);
 
       // Wait for sidebar to open and transition to settle
       await page.waitForSelector('.sidebar.open', { timeout: 10000 });
