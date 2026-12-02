@@ -18,9 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `latest` tag, and sdlc's parent poll rebuilds rotv when it moves. rotv no
   longer builds or pushes it:
   `run.sh` drops `build-base`, `build-all`, `push-base` and `push-all` (a2158).
-- The app image ships npm 11 in place of RHEL's nodejs-npm, which bundles
-  cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical). `npm` is
-  `/usr/local/bin/npm`.
+- The app image uses rotv-base's npm 11 in place of RHEL's nodejs-npm, which
+  bundles cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical), and its build
+  stops if the base is not so. `npm` is `/usr/local/bin/npm`.
 - The image-server Containerfile no longer carries a hand-set `version` label (0.1.0) that never moved with releases; the constitution's R2 now holds web apps' Containerfile labels to the CHANGELOG at release.
 - CI: a release dispatch takes optional `item` and `includes` inputs (sdlc 0.23.0), so a release PR carries its work-item id and lists the items it ships.
 

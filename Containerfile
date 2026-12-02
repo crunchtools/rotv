@@ -10,20 +10,16 @@ LABEL description="Roots of The Valley - Cuyahoga Valley National Park destinati
 # Install Node.js and Playwright/Chromium system dependencies
 # No RHSM needed — all packages in UBI + pgdg repos
 # When using rotv-base, these are already installed (cache hit / no-op).
-# npm is npm 11, as in crunchtools/rotv-base: RHEL's nodejs-npm only bootstraps it
-# where rotv-base has not already, and never ships (GHSA-ghv9-86vm-4v8m).
+# npm is rotv-base's npm 11 in /usr/local, never RHEL's nodejs-npm, which bundles
+# cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m): the build stops if either is not so.
 ENV NPM_CONFIG_PREFIX=/usr/local
 RUN dnf install -y --setopt=install_weak_deps=False nodejs rsyslog \
     nspr nss alsa-lib atk cups-libs gtk3 \
     libXcomposite libXdamage libXrandr libxkbcommon \
     mesa-libgbm pango libdrm \
     libxshmfence libX11 libXext libXfixes \
-    && if [ ! -x /usr/local/bin/npm ]; then \
-         dnf install -y --setopt=install_weak_deps=False nodejs-npm \
-         && npm install -g npm@11.21.3 \
-         && dnf remove -y nodejs-npm; \
-       fi \
     && dnf clean all \
+    && test -x /usr/local/bin/npm \
     && test ! -e /usr/lib/node_modules_22/npm
 
 # Install Playwright globally with Chromium (pinned to match backend/package.json)
