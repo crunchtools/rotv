@@ -20,13 +20,9 @@ describe('Playwright Integration Tests', () => {
   let pool;
 
   beforeAll(async () => {
-    pool = new Pool({
-      host: 'localhost',
-      port: 5432,
-      database: 'rotv',
-      user: 'postgres',
-      password: 'rotv'
-    });
+    // The image's PG* env: postgres on the socket, by peer. TCP takes
+    // passwords only, and postgres has none (a2180).
+    pool = new Pool();
   });
 
   afterAll(async () => {
