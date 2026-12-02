@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The bundled Postgres checks passwords (a2180). Its client authentication had
+  been initdb's default, trust for every local and loopback connection, and the
+  app's role was a superuser, so PGPASSWORD was never checked. Now, on every
+  start and over an existing data directory too, TCP takes scram-sha-256 only
+  and the unix socket admits postgres alone, by peer, for root and postgres.
+  rotv-init makes the app's role (`PGUSER`, default `rotv`) a non-superuser
+  with PGPASSWORD as its password, owner of the rotv and umami databases and
+  their objects. Without a PGPASSWORD the role cannot log in; with
+  `PGUSER=postgres` rotv-init stops. The units and `run.sh` default to `rotv`,
+  and the image's own `PGHOST` is the socket, so `podman exec ... psql -U
+  postgres` keeps working.
+
 ## [1.73.0] - 2026-12-02
 
 ### Security

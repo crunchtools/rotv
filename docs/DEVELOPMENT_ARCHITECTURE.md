@@ -268,8 +268,7 @@ to: the gateway already holds the one permission the script granted.
 
 ### Database Technologies
 - **PostgreSQL 17**: Production-grade relational database
-  - Unix socket directory: `/tmp/pgsocket` (custom for permissions)
-  - Trust authentication: Local connections don't require password
+  - Unix socket directory: `/run/postgresql` (postgres by peer only; TCP takes scram-sha-256 passwords)
   - postgres user: UID 70 (standard PostgreSQL user)
 
 - **pg_dump**: PostgreSQL backup utility

@@ -83,8 +83,8 @@ run_gatehouse() {
         -v "$PWD":/src:ro -w /src "$GATEHOUSE_IMAGE" --stdin
 }
 
-# The bundled Postgres trusts local connections, so a dev or test container's
-# PGPASSWORD only has to be set (server.js refuses to start without one). Make a
+# A dev or test container's PGPASSWORD is the app role's password: rotv-init
+# sets it from the environment file on every boot, so any value works. Make a
 # throwaway one rather than commit a default.
 throwaway_pgpassword() {
     head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'
@@ -219,7 +219,7 @@ TWITTER_USERNAME=$TWITTER_USERNAME
 TWITTER_PASSWORD=$TWITTER_PASSWORD
 IMAGE_SERVER_URL=$IMAGE_SERVER_URL
 MCP_ADMIN_TOKEN=$MCP_ADMIN_TOKEN
-PGUSER=${PGUSER:-postgres}
+PGUSER=${PGUSER:-rotv}
 PGPASSWORD=${PGPASSWORD:-$(throwaway_pgpassword)}
 PGDATABASE=${PGDATABASE:-rotv}
 NEWSLETTER_SEND_ENABLED=${NEWSLETTER_SEND_ENABLED:-false}
@@ -232,6 +232,13 @@ ENVFILE
         if ! grep -q '^NEWSLETTER_SEND_ENABLED=' ~/.rotv/environment-dev; then
             echo "Adding NEWSLETTER_SEND_ENABLED=false to existing ~/.rotv/environment-dev"
             echo "NEWSLETTER_SEND_ENABLED=${NEWSLETTER_SEND_ENABLED:-false}" >> ~/.rotv/environment-dev
+        fi
+
+        # Before a2180 the file named postgres, the superuser, which the app
+        # may no longer connect as: rotv-init stops on it.
+        if grep -q '^PGUSER=postgres$' ~/.rotv/environment-dev; then
+            echo "Setting PGUSER=rotv in ~/.rotv/environment-dev (the app no longer connects as postgres)"
+            sed -i 's/^PGUSER=postgres$/PGUSER=rotv/' ~/.rotv/environment-dev
         fi
 
         # Use host network for default instance, bridge network for alternate ports

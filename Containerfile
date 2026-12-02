@@ -74,9 +74,10 @@ RUN mkdir -p /data/pgdata && chown postgres:postgres /data/pgdata
 
 # Environment
 ENV NODE_ENV=development PORT=8080 STATIC_PATH=/app/public
-# No PGPASSWORD: the bundled Postgres trusts local connections, and the
-# backend takes its password from /etc/rotv/environment (#920).
-ENV PGHOST=localhost PGPORT=5432 PGDATABASE=rotv PGUSER=postgres
+# What `podman exec ... psql` and the in-image tests get: postgres over the unix
+# socket, by peer as root. The services set their own PG*: the app connects as
+# its own role over TCP with the password from /etc/rotv/environment (a2180).
+ENV PGHOST=/run/postgresql PGPORT=5432 PGDATABASE=rotv PGUSER=postgres
 
 WORKDIR /app
 
@@ -117,7 +118,7 @@ COPY rootfs/ /
 # disabled, and so sent nothing to syslog.crunchtools.com (constitution XIII).
 # The package must be installed above too: local dev builds default to
 # ubi10-core, which does not ship rsyslog, so enabling alone broke ./run.sh build.
-RUN chmod +x /usr/local/bin/rotv-init.sh && \
+RUN chmod +x /usr/local/bin/rotv-init.sh /usr/local/bin/rotv-pg-auth.sh /usr/local/bin/rotv-db-roles.sh && \
     systemctl enable postgresql rotv-init rotv-backend rotv-display rsyslog umami
 
 # Create directory for environment file

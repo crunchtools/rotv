@@ -11,10 +11,13 @@ Environment=PGDATA=/data/pgdata
 Environment=PGPORT=5432
 
 ExecStartPre=+/bin/bash -c 'mkdir -p /data/pgdata && chown -R postgres:postgres /data/pgdata && chmod 700 /data/pgdata'
-ExecStartPre=+/bin/bash -c 'mkdir -p /tmp/pgsocket && chmod 1777 /tmp/pgsocket'
+ExecStartPre=+/bin/bash -c 'install -d -m 0755 -o postgres -g postgres /run/postgresql'
 ExecStartPre=/bin/bash -c 'if [ ! -f /data/pgdata/PG_VERSION ]; then /usr/pgsql-17/bin/initdb -D /data/pgdata; fi'
+# Passwords over TCP, peer for postgres on the socket: rewritten on every start (a2180)
+ExecStartPre=/usr/local/bin/rotv-pg-auth.sh
 
-ExecStart=/usr/pgsql-17/bin/pg_ctl start -D /data/pgdata -l /tmp/postgresql.log -o "-p 5432"
+# The socket in /run/postgresql, where the admin path (rotv-init, PGHOST in the image) looks
+ExecStart=/usr/pgsql-17/bin/pg_ctl start -D /data/pgdata -l /tmp/postgresql.log -o "-p 5432 -c unix_socket_directories=/run/postgresql"
 ExecStop=/usr/pgsql-17/bin/pg_ctl stop -D /data/pgdata -m fast
 ExecReload=/usr/pgsql-17/bin/pg_ctl reload -D /data/pgdata
 

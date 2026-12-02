@@ -6,6 +6,8 @@ Requires=postgresql.service
 
 [Service]
 Type=oneshot
+# The app's role (rotv-db-roles.sh); the environment file may name another, never postgres
+Environment=PGUSER=rotv
 EnvironmentFile=-/etc/rotv/environment
 ExecStart=/usr/local/bin/rotv-init.sh
 RemainAfterExit=yes

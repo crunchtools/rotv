@@ -17,7 +17,7 @@ Environment=NEXT_TELEMETRY_DISABLED=1
 Environment=PATH=/opt/umami/node_modules/.bin:/usr/local/bin:/usr/bin:/bin
 Environment=PGHOST=localhost
 Environment=PGPORT=5432
-Environment=PGUSER=postgres
+Environment=PGUSER=rotv
 # PG* (database), APP_SECRET, UMAMI_ADMIN_PASSWORD
 EnvironmentFile=-/etc/rotv/environment
 
