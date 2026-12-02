@@ -12,6 +12,8 @@
 #     -v image-server-pgdata:/var/lib/pgsql/data:Z \
 #     -v image-server-media:/data/media:Z \
 #     --env-file image-server.env \
+#       (PGPASSWORD there is the app role's database password; without
+#        one it gets a random password each boot)
 #     --systemd=always \
 #     quay.io/crunchtools/image-server
 
@@ -123,7 +125,9 @@ RUN useradd -r -s /bin/false image-server && \
 
 # Database initialization script
 COPY image-server/rootfs/usr/local/bin/init-imageserver-db.sh /usr/local/bin/init-imageserver-db.sh
-RUN chmod +x /usr/local/bin/init-imageserver-db.sh
+# Postgres client authentication, written before every start (a2200)
+COPY image-server/rootfs/usr/local/bin/imageserver-pg-auth.sh /usr/local/bin/imageserver-pg-auth.sh
+RUN chmod +x /usr/local/bin/init-imageserver-db.sh /usr/local/bin/imageserver-pg-auth.sh
 
 # Create environment file
 COPY image-server/rootfs/etc/image-server.env /etc/image-server.env

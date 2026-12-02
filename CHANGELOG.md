@@ -20,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PGUSER=postgres` rotv-init stops. The units and `run.sh` default to `rotv`,
   and the image's own `PGHOST` is the socket, so `podman exec ... psql -U
   postgres` keeps working.
+- The image server's bundled Postgres checks passwords too (a2200). It also
+  ran on initdb's trust default, so any local or loopback connection got in
+  with no password. postgresql.service now rewrites pg_hba.conf before every
+  start: scram-sha-256 over TCP, the unix socket for postgres alone by peer.
+  imageserver-db-init clears every superuser's password, makes `imageserver` a
+  non-superuser whose password is PGPASSWORD from the container's environment
+  (a random one per boot when the host passes none), and gives it the
+  database and its tables. The app reads that password from
+  /run/image-server/db.env, readable by root alone.
 
 ## [1.73.0] - 2026-12-02
 

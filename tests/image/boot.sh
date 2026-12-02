@@ -42,6 +42,9 @@ case "$profile" in
     # --privileged, systemd here tries the kernel config/debug/tracing mounts,
     # they fail, and the failed-unit check stops the boot at second one.
     runflags=(--systemd=always)
+    # Production hands its secrets to the container's environment
+    # (--env-file); imageserver-db-init takes PGPASSWORD from there (a2200)
+    envflags=(--env-file)
     ;;
   *) echo "boot: no boot profile '$profile'" >&2; exit 2 ;;
 esac
@@ -62,7 +65,7 @@ else
   "$engine" run -d --name "$name" "${runflags[@]}" --network none \
     --memory 3g \
     --tmpfs /run --tmpfs /run/lock "${mounts[@]}" \
-    -v "$envfile:/etc/rotv/environment:ro" \
+    -v "$envfile:/etc/rotv/environment:ro" ${envflags:+"${envflags[@]}" "$envfile"} \
     "$image" >/dev/null
 
   in_ctr() { "$engine" exec "$name" "$@"; }
@@ -119,6 +122,26 @@ if [ "$profile" = app ]; then
   check "app role is not a superuser" admin_is "SELECT rolsuper FROM pg_roles WHERE rolname = :'u'" f
   check "no superuser keeps a password" admin_is "SELECT count(*) FROM pg_authid WHERE rolsuper AND rolpassword IS NOT NULL" 0
   check "app role owns the rotv database" admin_is "SELECT pg_get_userbyid(datdba) = :'u' FROM pg_database WHERE datname = 'rotv'" t
+fi
+
+# The image server's Postgres too (a2200): the app role's password is in
+# /run/image-server/db.env, the host's PGPASSWORD when it passed one
+if [ "$profile" = images ]; then
+  pgapp() { in_ctr sh -c "set -a; . /etc/image-server.env; . /run/image-server/db.env; set +a; $1"; }
+  tcp() { pgapp "PGPASSWORD=$1 psql -X -w -h $2 -U $3 -d imageserver -tAc 'SELECT 1'"; }
+  admin_is() { pgapp "[ \"\$(echo \"$1\" | psql -X -h /run/postgresql -U postgres -d postgres -tA -v u=\"\$PGUSER\")\" = $2 ]"; }
+  check "app role logs in over 127.0.0.1 with its password" tcp '"$PGPASSWORD"' 127.0.0.1 '"$PGUSER"'
+  check "app role logs in over ::1 with its password" tcp '"$PGPASSWORD"' ::1 '"$PGUSER"'
+  check "app role refused over 127.0.0.1 with no password" not tcp "''" 127.0.0.1 '"$PGUSER"'
+  check "app role refused over ::1 with no password" not tcp "''" ::1 '"$PGUSER"'
+  check "app role refused with a wrong password" not tcp "wrong-$$" 127.0.0.1 '"$PGUSER"'
+  check "postgres refused over TCP" not tcp '"$PGPASSWORD"' 127.0.0.1 postgres
+  check "app role is not a superuser" admin_is "SELECT rolsuper FROM pg_roles WHERE rolname = :'u'" f
+  check "no superuser keeps a password" admin_is "SELECT count(*) FROM pg_authid WHERE rolsuper AND rolpassword IS NOT NULL" 0
+  check "app role owns the imageserver database" admin_is "SELECT pg_get_userbyid(datdba) = :'u' FROM pg_database WHERE datname = 'imageserver'" t
+  if [ "$image" != --here ]; then
+    check "app role's password is the one the host passed" in_ctr grep -qx "$(grep '^PGPASSWORD=' "$envfile")" /run/image-server/db.env
+  fi
 fi
 
 # The backend can lag its unit going active by a few seconds

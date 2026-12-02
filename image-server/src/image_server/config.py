@@ -66,7 +66,7 @@ class Config:
         dsn = (
             f"host={self.pg_host} port={self.pg_port} dbname={self.pg_database} user={self.pg_user}"
         )
-        # The bundled Postgres trusts local connections, so no password is the default.
+        # The bundled Postgres takes passwords only; imageserver-db-init hands the app its own.
         if self.pg_password:
             dsn += f" password={self.pg_password}"
         return dsn
