@@ -8,3 +8,6 @@ file /usr/lib64/pgsql/vector.so
 enabled postgresql
 enabled imageserver-db-init
 enabled image-server
+# Postgres checks passwords and the app is no superuser (a2200)
+exec /usr/local/bin/imageserver-pg-auth.sh
+exec /usr/local/bin/init-imageserver-db.sh

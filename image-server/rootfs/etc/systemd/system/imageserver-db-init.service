@@ -7,6 +7,9 @@ Before=image-server.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+EnvironmentFile=/etc/image-server.env
+# The app role's password, when the host's --env-file carries one (a2200)
+PassEnvironment=PGPASSWORD
 ExecStart=/usr/local/bin/init-imageserver-db.sh
 
 [Install]
