@@ -35,6 +35,14 @@ stacks = ["node"]
 # than scanning nothing and calling it a pass.
 skip = ["semgrep"]
 
+# Pillow 13.0.0 is the latest release and GHSA-rr9w-vmjp-9cg9 has no fix in
+# one yet. Drop this entry once a release past 13.0.0 is locked.
+[[tool.sdlc.push.pip-audit.exceptions]]
+package = "pillow"
+id = "GHSA-rr9w-vmjp-9cg9"
+reason = "Crash in ImageMath integer divide and modulo; image-server uses only PIL.Image, ImageOps and ExifTags, and neither those modules nor fastembed import ImageMath. Remove when a Pillow release past 13.0.0 is locked."
+expires = 2027-03-22
+
 # The backend's tests need its database, so they run in the image
 # (`backend` below). Lint is the root's: eslint and its plugins are root
 # devDependencies, and its script lints frontend/ and backend/.
