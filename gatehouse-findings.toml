@@ -1,0 +1,10 @@
+# Gatehouse findings already judged. An entry applies while the code it quotes
+# is still present, and is reported stale once that code is gone.
+
+[[findings]]
+agent = "constitution"
+category = "constitution"
+file = "pyproject.toml"
+evidence = "[[tool.sdlc.push.pip-audit.exceptions]]\npackage = \"pillow\"\nid = \"GHSA-rr9w-vmjp-9cg9\"\nreason = \"Crash in ImageMath integer divide and modulo; image-server uses only PIL.Image, ImageOps and ExifTags, and neither those modules nor fastembed import ImageMath. Remove when a Pillow release past 13.0.0 is locked.\"\nexpires = 2027-03-22"
+status = "not-a-bug"
+reason = "S3 fails the change that brings a vulnerable dependency in; this change brings none. Pillow 13.0.0 is already locked on master, no fixed release exists, and sdlc refuses the exception if this change altered the lock, once a fix ships, or after it expires."
