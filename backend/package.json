@@ -16,7 +16,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "^0.6.0",
     "@simplewebauthn/server": "^14.1.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "chrono-node": "^2.10.3",
     "connect-pg-simple": "^10.0.0",
     "cors": "^2.8.5",
