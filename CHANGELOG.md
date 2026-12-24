@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.74.1] - 2026-12-24
+
 ### Changed
 
 - ci.yml's `gate` job gains `id-token: write`, so sdlc's scott-rules check can ask the Ashigaru Desk whether Scott approved a fenced rule change (a2271).
+- Updated a pattern-matching library used only by the code linter to its latest patch release.
+- CI now pins the 0.35.2 sdlc-bootstrap image, which carries the Hummingbird mirror-lag fix.
+
+### Security
+
+- Updated the HTML sanitizer used by the website to its latest release, and updated a file-locking library in the image server to close a batch of published security advisories.
+- Raised locked versions to clear high-severity audit findings: es-toolkit 1.54.0 in the frontend, parse5 8.1.1 and htmlparser2 12 (bringing domutils 4.1.2) under the backend's mail parser. Pillow GHSA-rr9w-vmjp-9cg9 has no fixed release yet, so it carries a temporary audit exception until 2027-03-22.
 
 ## [1.74.0] - 2026-12-02
 
