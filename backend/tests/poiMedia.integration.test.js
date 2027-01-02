@@ -187,9 +187,9 @@ describe('Admin POI Media Management API', () => {
 describe('YouTube URL Extraction', () => {
   it('should handle standard YouTube URLs in upload', async () => {
     const testUrls = [
-      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      'https://youtu.be/dQw4w9WgXcQ',
-      'https://www.youtube.com/embed/dQw4w9WgXcQ'
+      'https://www.youtube.com/watch?v=made-up',
+      'https://youtu.be/made-up',
+      'https://www.youtube.com/embed/made-up'
     ];
 
     testUrls.forEach(url => {

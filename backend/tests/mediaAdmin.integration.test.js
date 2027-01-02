@@ -9,7 +9,8 @@ import { hashPassword } from '../services/passwords.js';
 
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:8080';
 const PASSWORD = 'correct horse battery staple';
-const YOUTUBE = { media_type: 'youtube', youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', caption: 'Quarry tour' };
+// A YouTube address, because the server refuses any other; the video is made up.
+const YOUTUBE = { media_type: 'youtube', youtube_url: 'https://www.youtube.com/watch?v=made-up', caption: 'Quarry tour' };
 
 const pool = new pg.Pool({
   host: process.env.PGHOST || 'localhost',
