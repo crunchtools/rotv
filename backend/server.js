@@ -232,7 +232,7 @@ app.get('/api/analytics/config', async (req, res) => res.json({ websiteId: await
 app.use('/auth', createAuthRouter(pool));
 app.use('/api/admin/trail-shapes', createTrailShapesRouter(pool));
 app.use('/api/admin/lists', createAdminListsRouter(pool));
-app.use('/api/admin', createAdminRouter(pool, invalidateMosaicCache));
+app.use('/api/admin', createAdminRouter(pool));
 app.use('/api/newsletter', createNewsletterRouter(pool));
 app.use('/api/feedback', createFeedbackRouter(pool));
 app.use('/api/trips', createTripsRouter(pool));
