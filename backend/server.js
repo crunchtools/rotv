@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import './utils/requirePgPassword.js';
 import express from 'express';
 import cors from 'cors';
 import pg from 'pg';
@@ -158,13 +159,6 @@ const { types } = pg;
 types.setTypeParser(1082, (val) => val);
 types.setTypeParser(1114, (val) => val);
 types.setTypeParser(1184, (val) => val);
-
-// No default password: a missing PGPASSWORD is a deployment error, not a cue to
-// fall back to the well-known dev credential (#920).
-if (!process.env.PGPASSWORD) {
-  console.error('FATAL: PGPASSWORD is not set. Set it in the rotv environment file and restart.');
-  process.exit(1);
-}
 
 const pool = new Pool({
   host: process.env.PGHOST || 'localhost',

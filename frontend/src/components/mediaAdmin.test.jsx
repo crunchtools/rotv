@@ -160,12 +160,12 @@ describe('the media admin queue', () => {
   it('plays a waiting YouTube video and a waiting video file', async () => {
     const waiting = { content_type: 'photo', poi_id: 4, moderation_status: 'pending', role: 'gallery' };
     queueItems = [
-      { ...waiting, id: 97, media_type: 'youtube', title: 'tour link', description: 'Tour', source_url: 'https://www.youtube.com/watch?t=5&v=dQw4w9WgXcQ' },
+      { ...waiting, id: 97, media_type: 'youtube', title: 'tour link', description: 'Tour', source_url: 'https://www.youtube.com/watch?t=5&v=made-up' },
       { ...waiting, id: 98, media_type: 'video', title: 'video #98', image_server_asset_id: 'vid' }
     ];
     render(<ModerationInbox mediaOnly />);
     fireEvent.click(await screen.findByAltText('tour link'));
-    expect((await screen.findByTitle('Tour')).getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect((await screen.findByTitle('Tour')).getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/made-up');
     fireEvent.click(screen.getByRole('button', { name: 'Close lightbox' }));
 
     fireEvent.click(screen.getByAltText('video #98'));

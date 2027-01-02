@@ -165,11 +165,13 @@ describe('PostGIS / Geographic Grounding Tests', () => {
     expect(result.rows[0].extname).toBe('postgis');
   });
 
+  // Other suites run beside this one and build scratch pois tables in schemas of
+  // their own, so an unqualified count is sometimes more than one.
   it('pois table has boundary_geom column', async () => {
     const result = await pool.query(`
       SELECT column_name
       FROM information_schema.columns
-      WHERE table_name = 'pois' AND column_name = 'boundary_geom'
+      WHERE table_schema = 'public' AND table_name = 'pois' AND column_name = 'boundary_geom'
     `);
     expect(result.rows.length).toBe(1);
   });
