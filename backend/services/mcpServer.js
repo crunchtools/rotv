@@ -18,6 +18,7 @@ import {
 import {
   getQueue,
   getPendingCount,
+  getStatusCounts,
   getItemDetail,
   approveItem,
   rejectItem,
@@ -347,22 +348,11 @@ function registerTools(server, pool, boss, mcpUserId) {
     {},
     async () => {
       const pendingCount = await getPendingCount(pool);
-      const detailed = await pool.query(`
-        SELECT content_type, moderation_status, COUNT(*) as count
-        FROM (
-          SELECT 'news' AS content_type, moderation_status FROM poi_news
-          UNION ALL
-          SELECT 'event' AS content_type, moderation_status FROM poi_events
-          UNION ALL
-          SELECT 'photo' AS content_type, moderation_status FROM photo_submissions
-        ) AS q
-        GROUP BY content_type, moderation_status
-        ORDER BY content_type, moderation_status
-      `);
+      const statusCounts = await getStatusCounts(pool);
       return {
         content: [{
           type: 'text',
-          text: JSON.stringify({ pending_total: pendingCount, by_type_and_status: detailed.rows }, null, 2)
+          text: JSON.stringify({ pending_total: pendingCount, by_type_and_status: statusCounts }, null, 2)
         }]
       };
     }
@@ -915,18 +905,7 @@ function registerTools(server, pool, boss, mcpUserId) {
     {},
     async () => {
       const [byStatus, bySource, newsTypes, eventTypes] = await Promise.all([
-        pool.query(`
-          SELECT content_type, moderation_status, COUNT(*) as count
-          FROM (
-            SELECT 'news' AS content_type, moderation_status FROM poi_news
-            UNION ALL
-            SELECT 'event', moderation_status FROM poi_events
-            UNION ALL
-            SELECT 'photo', moderation_status FROM photo_submissions
-          ) q
-          GROUP BY content_type, moderation_status
-          ORDER BY content_type, moderation_status
-        `),
+        getStatusCounts(pool),
         pool.query(`
           SELECT content_type, content_source, COUNT(*) as count
           FROM (
@@ -950,7 +929,7 @@ function registerTools(server, pool, boss, mcpUserId) {
         content: [{
           type: 'text',
           text: JSON.stringify({
-            by_status: byStatus.rows,
+            by_status: byStatus,
             by_source: bySource.rows,
             news_types: newsTypes.rows,
             event_types: eventTypes.rows
