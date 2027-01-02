@@ -36,6 +36,20 @@ export function canManageMedia(user) {
 export const isMediaAdmin = requireUser(canManageMedia, 403, 'Media admin access required');
 
 /**
+ * Who may create and edit places (points, destinations, linear features and the
+ * organizations that group them): a full admin or a poi_admin. Deleting and
+ * merging places, managing users and roles, changing settings and running jobs
+ * stay admin only.
+ * @param {{is_admin?: boolean, role?: string}|null|undefined} user
+ * @returns {boolean}
+ */
+export function canEditPlaces(user) {
+  return Boolean(user && (user.is_admin || user.role === 'admin' || user.role === 'poi_admin'));
+}
+
+export const isPoiAdmin = requireUser(canEditPlaces, 403, 'Place editor access required');
+
+/**
  * Guard for moderation routes shared by news, events and media: a full admin may
  * act on any content type, a media admin only on 'photo' (every row of poi_media).
  * @param {(req: import('express').Request) => unknown[]} typesIn The content types a request acts on

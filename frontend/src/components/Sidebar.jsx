@@ -27,7 +27,7 @@ const SIDEBAR_TAB_LABELS = {
   river_levels: 'Water Levels',
 };
 
-function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNewOrganization, onClose, isAdmin, user, editMode, onPoiUpdate, onPoiDelete, onSaveNewPOI, onCancelNewPOI, onSaveNewOrganization, onCancelNewOrganization, previewCoords, onPreviewCoordsChange, onNavigate, currentIndex, totalCount, poiNavigationList, associations, allDestinations, allLinearFeatures, allVirtualPois, onSelectPoi, onAssociationsChanged, onStartDrawingAssociations, isInMtbMode, selectedFromMtbList, mtbTrailsList, currentMtbIndex, onNavigateMtbTrail, onBackToMtbList, permalinkInfo, onSetPermalink, onClearPermalink, initialSidebarTab, resetNonce, onSidebarTabChange, onActiveGaugeChange, boatPosition }) {
+function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNewOrganization, onClose, isAdmin, mayEditPlaces, user, editMode, onPoiUpdate, onPoiDelete, onSaveNewPOI, onCancelNewPOI, onSaveNewOrganization, onCancelNewOrganization, previewCoords, onPreviewCoordsChange, onNavigate, currentIndex, totalCount, poiNavigationList, associations, allDestinations, allLinearFeatures, allVirtualPois, onSelectPoi, onAssociationsChanged, onStartDrawingAssociations, isInMtbMode, selectedFromMtbList, mtbTrailsList, currentMtbIndex, onNavigateMtbTrail, onBackToMtbList, permalinkInfo, onSetPermalink, onClearPermalink, initialSidebarTab, resetNonce, onSidebarTabChange, onActiveGaugeChange, boatPosition }) {
   const navigate = useNavigate();
 
   // Unified POI prop (spec 019). The sidebar takes a single `poi` plus
@@ -271,7 +271,7 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
 
   const visibleTabs = useMemo(() => {
     const tabs = ['view'];
-    const adminOverride = isAdmin && editMode;
+    const adminOverride = mayEditPlaces && editMode;
     if (adminOverride || (tabCounts.news_count !== null && tabCounts.news_count > 0)) {
       tabs.push('news');
     }
@@ -304,7 +304,7 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
   useEffect(() => {
     if (displayItem) {
       setEditedData({ ...displayItem });
-      const shouldEnterEditMode = (isAdmin && editMode) || isNewPOI;
+      const shouldEnterEditMode = (mayEditPlaces && editMode) || isNewPOI;
       setIsEditing(shouldEnterEditMode);
       // A link straight to an article or a sub-tab opens the card in full;
       // otherwise it stays as the visitor left it, half height to begin with.
@@ -775,6 +775,7 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
             isEditing ? (
               <EditView
                 key={linearFeature?.id ?? 'new'}
+                canDelete={isAdmin}
                 destination={linearFeature}
                 editedData={editedData}
                 setEditedData={setEditedData}
@@ -878,13 +879,13 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
           {sidebarTab === 'associations' && linearFeature && associations && (
             <AssociationsTabContent
               poi={linearFeature}
+              mayEditPlaces={mayEditPlaces}
               associations={associations}
               allDestinations={allDestinations}
               allLinearFeatures={allLinearFeatures}
               allVirtualPois={allVirtualPois}
               onSelectDestination={handleSelectDestinationFromAssociations}
               onSelectLinearFeature={handleSelectLinearFeatureFromAssociations}
-              isAdmin={isAdmin}
               editMode={editMode}
               onAssociationsChanged={onAssociationsChanged}
               onStartDrawingAssociations={onStartDrawingAssociations}
@@ -1062,6 +1063,7 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
           isEditing ? (
             <EditView
               key={destination?.id ?? 'new'}
+              canDelete={isAdmin}
               destination={destination}
               editedData={editedData}
               setEditedData={setEditedData}
@@ -1202,13 +1204,13 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
           ) : associations ? (
             <AssociationsTabContent
               poi={destination}
+              mayEditPlaces={mayEditPlaces}
               associations={associations}
               allDestinations={allDestinations}
               allLinearFeatures={allLinearFeatures}
               allVirtualPois={allVirtualPois}
               onSelectDestination={handleSelectDestinationFromAssociations}
               onSelectLinearFeature={handleSelectLinearFeatureFromAssociations}
-              isAdmin={isAdmin}
               editMode={editMode}
               onAssociationsChanged={onAssociationsChanged}
               onStartDrawingAssociations={onStartDrawingAssociations}

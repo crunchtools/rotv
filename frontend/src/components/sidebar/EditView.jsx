@@ -5,7 +5,7 @@ import GeoJSONUploader from '../GeoJSONUploader';
 import { EditableCellSignal } from './CellSignal';
 import { saveMainImage } from '../../utils/mainImage';
 
-function EditView({ destination, editedData, setEditedData, onSave, onCancel, onDelete, saving, deleting, onPreviewCoordsChange, isNewPOI, isNewOrganization, _onImageUpdate, isLinearFeature, showImage }) {
+function EditView({ destination, editedData, setEditedData, onSave, onCancel, onDelete, saving, deleting, onPreviewCoordsChange, isNewPOI, isNewOrganization, _onImageUpdate, isLinearFeature, showImage, canDelete }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [aiError, setAiError] = useState(null);
 
@@ -686,7 +686,7 @@ function EditView({ destination, editedData, setEditedData, onSave, onCancel, on
       </div>
 
       <div className="edit-buttons-footer">
-        {!isNewPOI && !isNewOrganization && (
+        {canDelete && !isNewPOI && !isNewOrganization && (
           <button
             className="delete-btn"
             onClick={() => setShowDeleteConfirm(true)}

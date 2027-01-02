@@ -1339,7 +1339,7 @@ function CoordinateConfirmDialog({ destination, newLat, newLng, onConfirm, onCan
 
 const DEFAULT_ICON_TYPES = new Set(['visitor-center', 'waterfall', 'trail', 'historic', 'bridge', 'train', 'nature', 'skiing', 'biking', 'picnic', 'camping', 'music', 'default']);
 
-function Map({ destinations, parkPins, selectedPoi, selectedIsLinear, onSelectPoi, isAdmin, onDestinationUpdate, editMode, activeTab, _onDestinationCreate, previewCoords, onPreviewCoordsChange, newPOI, onStartNewPOI, linearFeatures, visibleTypes, onVisibleTypesChange, onVisiblePoisChange, onMapStateChange, showTrails, onToggleTrails, showRivers, onToggleRivers, showWaterTaxis, onToggleWaterTaxis, visibleBoundaries, onToggleBoundary, onShowBoundaries, onHideBoundaries, searchQuery, onSearchChange, _onNewsRefresh, skipFlyRef, newOrganization, onStartNewOrganization, isDrawingAssociations, addingAssociationsToOrgId, onAddAssociationsFromDrawing, onCancelDrawingAssociations, boundsToFit, fitNonce, onFitBounds, defaultBounds, visiblePoiCount, iconConfig, activeGauge, isLegendExpanded, setIsLegendExpanded, boatPosition, trainPosition }) {
+function Map({ destinations, parkPins, selectedPoi, selectedIsLinear, onSelectPoi, mayEditPlaces, onDestinationUpdate, editMode, activeTab, _onDestinationCreate, previewCoords, onPreviewCoordsChange, newPOI, onStartNewPOI, linearFeatures, visibleTypes, onVisibleTypesChange, onVisiblePoisChange, onMapStateChange, showTrails, onToggleTrails, showRivers, onToggleRivers, showWaterTaxis, onToggleWaterTaxis, visibleBoundaries, onToggleBoundary, onShowBoundaries, onHideBoundaries, searchQuery, onSearchChange, _onNewsRefresh, skipFlyRef, newOrganization, onStartNewOrganization, isDrawingAssociations, addingAssociationsToOrgId, onAddAssociationsFromDrawing, onCancelDrawingAssociations, boundsToFit, fitNonce, onFitBounds, defaultBounds, visiblePoiCount, iconConfig, activeGauge, isLegendExpanded, setIsLegendExpanded, boatPosition, trainPosition }) {
   // Unified selection: one selectedPoi in, one onSelectPoi out (spec 019).
   // `selectedIsLinear` reflects the selection KIND (path), not geometry — a
   // dual-role organization+boundary may be selected as a destination yet still
@@ -2210,7 +2210,7 @@ function Map({ destinations, parkPins, selectedPoi, selectedIsLinear, onSelectPo
         <ZoomReporter onZoomChange={setMapZoom} />
         <ZoomTooltipHider />
         <MapClickHandler
-          isAdmin={isAdmin}
+          isAdmin={mayEditPlaces}
           editMode={editMode}
           onRightClick={onStartNewPOI}
           onMapClick={() => {
@@ -2258,7 +2258,7 @@ function Map({ destinations, parkPins, selectedPoi, selectedIsLinear, onSelectPo
           const markerLat = isSelected && previewCoords ? previewCoords.lat : parseFloat(dest.latitude);
           const markerLng = isSelected && previewCoords ? previewCoords.lng : parseFloat(dest.longitude);
 
-          const isInEditMode = editMode && isAdmin;
+          const isInEditMode = editMode && mayEditPlaces;
           const isDraggable = isInEditMode && isSelected;
 
           const handleDrag = (d, lat, lng) => {
@@ -2296,7 +2296,7 @@ function Map({ destinations, parkPins, selectedPoi, selectedIsLinear, onSelectPo
           );
         })}
 
-        {isAdmin && editMode && (
+        {mayEditPlaces && editMode && (
           <VirtualPoiCreator
             isActive={isCreatingVirtualPoi || isDrawingAssociations}
             mode={isDrawingAssociations ? 'add' : 'create'}
