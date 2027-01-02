@@ -446,12 +446,12 @@ function registerTools(server, pool, boss, mcpUserId) {
 
   server.tool(
     'content_create',
-    'Create news/event/photo manually (published immediately)',
+    'Create news/event manually (published immediately)',
     {
-      content_type: z.enum(['news', 'event', 'photo']).describe('Content type to create'),
+      content_type: z.enum(['news', 'event']).describe('Content type to create (photos are added on the place itself)'),
       poi_id: z.number().describe('POI ID to associate with'),
-      title: z.string().describe('Title (or filename for photos)'),
-      summary: z.string().optional().describe('Summary (news) or description (event) or caption (photo)'),
+      title: z.string().describe('Title'),
+      summary: z.string().optional().describe('Summary (news) or description (event)'),
       source_url: z.string().optional().describe('Source URL'),
       source_name: z.string().optional().describe('Source name (news only)'),
       news_type: z.string().optional().describe('News type: general, alert, wildlife, infrastructure, community'),
@@ -466,7 +466,6 @@ function registerTools(server, pool, boss, mcpUserId) {
         title: args.title,
         summary: args.summary,
         description: args.summary,
-        caption: args.summary,
         source_url: args.source_url,
         source_name: args.source_name,
         news_type: args.news_type,

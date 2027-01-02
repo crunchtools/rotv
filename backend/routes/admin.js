@@ -4096,6 +4096,9 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
       if (!type || !fields || !fields.title || !fields.poi_id) {
         return res.status(400).json({ error: 'type, fields.title, and fields.poi_id are required' });
       }
+      if (!['news', 'event'].includes(type)) {
+        return res.status(400).json({ error: 'type must be news or event; add photos and videos on the place itself' });
+      }
       if (type === 'event' && !fields.start_date) {
         return res.status(400).json({ error: 'fields.start_date is required for events' });
       }

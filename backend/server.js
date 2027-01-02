@@ -30,6 +30,7 @@ import { createAdminListsRouter } from './routes/adminLists.js';
 import { isAuthenticated, canManageMedia } from './middleware/auth.js';
 import { sessionSecret } from './utils/authSession.js';
 import { resolveTimezone } from './utils/requestParams.js';
+import { getMosaicFromCache, setMosaicCache, invalidateMosaicCache } from './utils/mosaicCache.js';
 import {
   initJobScheduler,
   scheduleNewsCollection,
@@ -146,31 +147,6 @@ const assetProxyLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many asset requests, please try again later' }
 });
-
-const mosaicCache = new Map();
-const MOSAIC_CACHE_TTL = 5 * 60 * 1000;
-
-function getMosaicFromCache(poiId) {
-  const cacheKey = `poi:${poiId}`;
-  const cached = mosaicCache.get(cacheKey);
-  if (cached && Date.now() < cached.expires) {
-    return cached.data;
-  }
-  return null;
-}
-
-function setMosaicCache(poiId, mosaicPayload) {
-  const cacheKey = `poi:${poiId}`;
-  mosaicCache.set(cacheKey, {
-    data: mosaicPayload,
-    expires: Date.now() + MOSAIC_CACHE_TTL
-  });
-}
-
-function invalidateMosaicCache(poiId) {
-  const cacheKey = `poi:${poiId}`;
-  mosaicCache.delete(cacheKey);
-}
 
 app.set('trust proxy', 1);
 

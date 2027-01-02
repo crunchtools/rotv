@@ -124,3 +124,20 @@ describe('media admins on the admin API', () => {
     }
   });
 });
+
+describe('creating content from the queue', () => {
+  const fields = { title: 'Porch', poi_id: 4, caption: 'Porch' };
+
+  it.each(['photo', 'video', 'toString'])('refuses type %s, which would have no file, and writes nothing', async (type) => {
+    const res = await request(admin).post('/api/admin/moderation/create').send({ type, fields });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/news or event/);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it('still creates news', async () => {
+    pool.query.mockResolvedValue({ rows: [{ id: 12 }] });
+    const res = await request(admin).post('/api/admin/moderation/create').send({ type: 'news', fields });
+    expect(res.body).toEqual({ success: true, id: 12 });
+  });
+});

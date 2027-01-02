@@ -21,8 +21,11 @@ const pool = new pg.Pool({
 // Fixed ids, as in the other suites on this database: they insert with ids of their
 // own, so the sequences can hand out one that is taken.
 const poiId = 998501;
+const otherPoiId = 998502;
 const newsId = 998501;
 const USER_IDS = { viewer: 998501, media_admin: 998502 };
+let viewer;
+let mediaAdmin;
 
 async function signIn(role) {
   const email = `${role}-${Date.now()}@example.org`;
@@ -40,17 +43,22 @@ async function signIn(role) {
 const mediaRow = async (id) => (await pool.query('SELECT * FROM poi_media WHERE id = $1', [id])).rows[0];
 
 async function removeFixtures() {
-  await pool.query('DELETE FROM pois WHERE id = $1', [poiId]);
+  await pool.query('DELETE FROM pois WHERE id = ANY($1)', [[poiId, otherPoiId]]);
   await pool.query('DELETE FROM users WHERE id = ANY($1)', [Object.values(USER_IDS)]);
 }
 
 beforeAll(async () => {
   await removeFixtures();
-  await pool.query(`INSERT INTO pois (id, name, poi_roles) VALUES ($1, 'Media Admin Test Quarry', '{point}')`, [poiId]);
+  await pool.query(
+    `INSERT INTO pois (id, name, poi_roles) VALUES ($1, 'Media Admin Test Quarry', '{point}'), ($2, 'Media Admin Test Lock', '{point}')`,
+    [poiId, otherPoiId]
+  );
   await pool.query(
     `INSERT INTO poi_news (id, poi_id, title, moderation_status) VALUES ($1, $2, 'Media admin test news', 'pending')`,
     [newsId, poiId]
   );
+  viewer = await signIn('viewer');
+  mediaAdmin = await signIn('media_admin');
 });
 
 afterAll(async () => {
@@ -60,9 +68,6 @@ afterAll(async () => {
 
 describe('a signed-in media admin', () => {
   it('manages someone else\'s upload from the queue to removal, and nothing but media', async () => {
-    const viewer = await signIn('viewer');
-    const mediaAdmin = await signIn('media_admin');
-
     const { body: upload } = await viewer.post(`/api/pois/${poiId}/media`).send(YOUTUBE).expect(200);
     const id = upload.media_id;
 
@@ -111,5 +116,36 @@ describe('a signed-in media admin', () => {
     const { rows: [place] } = await pool.query(
       'SELECT p.name, n.moderation_status FROM pois p JOIN poi_news n ON n.poi_id = p.id WHERE p.id = $1', [poiId]);
     expect(place).toEqual({ name: 'Media Admin Test Quarry', moderation_status: 'pending' });
+  });
+
+  it('shows a signed-out visitor every queue decision at once', async () => {
+    const { body: { media_id: id } } = await viewer.post(`/api/pois/${poiId}/media`).send(YOUTUBE).expect(200);
+    // Reading also fills the server's cache, so each step starts from a cached answer.
+    const visitorSees = async (place = poiId) =>
+      (await request(BASE_URL).get(`/api/pois/${place}/media`).expect(200)).body.all_media.map(m => [m.id, m.caption]);
+    const decide = (action, body) => mediaAdmin.post(`/api/admin/moderation/${action}`).send(body).expect(200);
+    const one = { type: 'photo', id };
+    const bulk = { items: [one] };
+    const shown = [[id, 'Quarry tour']];
+
+    const steps = [
+      ['approve', one, shown], ['reject', one, []],
+      ['bulk-approve', bulk, shown], ['bulk-reject', bulk, []],
+      ['edit-publish', { ...one, edits: { caption: 'Lock 28' } }, [[id, 'Lock 28']]],
+      ['save', { ...one, edits: { caption: 'Quarry tour' } }, shown],
+      ['requeue', one, []]
+    ];
+    expect(await visitorSees()).toEqual([]);
+    for (const [action, body, expected] of steps) {
+      await decide(action, body);
+      expect.soft(await visitorSees(), action).toEqual(expected);
+    }
+
+    await decide('approve', one);
+    await visitorSees();
+    await visitorSees(otherPoiId);
+    await decide('save', { ...one, edits: { poi_id: otherPoiId } });
+    expect.soft(await visitorSees(), 'the place it left').toEqual([]);
+    expect.soft(await visitorSees(otherPoiId), 'the place it went to').toEqual(shown);
   });
 });

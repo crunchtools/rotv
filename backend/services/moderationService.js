@@ -3,6 +3,7 @@ import { renderPage } from './renderPage.js';
 import { logInfo, logError, flush as flushJobLogs } from './jobLogger.js';
 import { parseDateTime, localToUTC, scoreDateConsensus, extractUrlDate, easternDay, publicationJsonLdDates } from './dateExtractor.js';
 import { AUTO_PUBLISHER_USER_ID } from '../utils/systemUsers.js';
+import { invalidateMosaicCache } from '../utils/mosaicCache.js';
 import { scoreDate, normalizeRenderUrl } from './newsService.js';
 import { bestNewsMatch, bestEventMatch, newsPairMatch, eventPairMatch, withThresholds, MODERATION_NEWS_THRESHOLDS } from './dedup/index.js';
 import { loadMatchContext, findNewsCandidates, findEventCandidates } from './dedup/candidates.js';
@@ -794,12 +795,27 @@ export async function processPendingItems(pool) {
   return { processed };
 }
 
-async function markPublished(pool, contentType, contentId, adminUserId) {
-  const table = tableFor(contentType);
-  await pool.query(
-    `UPDATE ${table} SET moderation_status = 'published', moderation_processed = true, moderated_by = $1, moderated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-    [adminUserId, contentId]
+/**
+ * Change one moderated row, and show visitors the result at once when it is a
+ * photo or video: their view of a place's media is cached.
+ * @param {import('pg').Pool} pool
+ * @param {'news'|'event'|'photo'} contentType
+ * @param {number} contentId Bound as $1
+ * @param {string} assignments The SET list; its parameters start at $2
+ * @param {unknown[]} [values]
+ */
+async function updateModerated(pool, contentType, contentId, assignments, values = []) {
+  const updated = await pool.query(
+    `UPDATE ${tableFor(contentType)} SET ${assignments} WHERE id = $1 RETURNING poi_id`,
+    [contentId, ...values]
   );
+  if (contentType === 'photo') updated.rows.forEach(row => invalidateMosaicCache(row.poi_id));
+}
+
+async function markPublished(pool, contentType, contentId, adminUserId) {
+  await updateModerated(pool, contentType, contentId,
+    `moderation_status = 'published', moderation_processed = true, moderated_by = $2, moderated_at = CURRENT_TIMESTAMP`,
+    [adminUserId]);
 }
 
 export async function approveItem(pool, contentType, contentId, adminUserId) {
@@ -808,14 +824,10 @@ export async function approveItem(pool, contentType, contentId, adminUserId) {
 
 // Marks an item rejected and appends `note` to its ai_reasoning trail.
 async function markRejected(pool, contentType, contentId, adminUserId, note) {
-  const table = tableFor(contentType);
-  await pool.query(
-    `UPDATE ${table}
-     SET moderation_status = 'rejected', moderation_processed = true, moderated_by = $1, moderated_at = CURRENT_TIMESTAMP,
-         ai_reasoning = COALESCE(ai_reasoning, '') || E'\n--- ' || $3
-     WHERE id = $2`,
-    [adminUserId, contentId, note]
-  );
+  await updateModerated(pool, contentType, contentId,
+    `moderation_status = 'rejected', moderation_processed = true, moderated_by = $2, moderated_at = CURRENT_TIMESTAMP,
+     ai_reasoning = COALESCE(ai_reasoning, '') || E'\n--- ' || $3`,
+    [adminUserId, note]);
 }
 
 export async function rejectItem(pool, contentType, contentId, adminUserId, reason) {
@@ -883,9 +895,23 @@ export async function editAndPublish(pool, contentType, contentId, edits, adminU
 
   if (setClauses.length === 0) return;
   logger.debug('editAndPublish SQL:', `UPDATE ${table} SET ${setClauses.join(', ')} WHERE id = $1`, values);
-  await pool.query(`UPDATE ${table} SET ${setClauses.join(', ')} WHERE id = $1`, values);
+  // An edit can move a photo to another place, so the one it leaves is refreshed too.
+  const left = contentType === 'photo'
+    ? (await pool.query('SELECT poi_id FROM poi_media WHERE id = $1', [contentId])).rows
+    : [];
+  await updateModerated(pool, contentType, contentId, setClauses.join(', '), values.slice(1));
+  left.forEach(row => invalidateMosaicCache(row.poi_id));
 }
 
+/**
+ * Publish a news item or event written by hand. Photos and videos are added on
+ * the place itself, where there is a file to upload.
+ * @param {import('pg').Pool} pool
+ * @param {'news'|'event'} contentType
+ * @param {object} fields
+ * @param {number} adminUserId
+ * @returns {Promise<number>} The new row's id
+ */
 export async function createItem(pool, contentType, fields, adminUserId) {
   if (contentType === 'news') {
     const inserted = await pool.query(
@@ -904,25 +930,13 @@ export async function createItem(pool, contentType, fields, adminUserId) {
        fields.source_url || null, adminUserId]
     );
     return inserted.rows[0].id;
-  } else if (contentType === 'photo') {
-    const inserted = await pool.query(
-      `INSERT INTO photo_submissions (poi_id, caption, moderation_status, submitted_by, moderated_by, moderated_at)
-       VALUES ($1, $2, 'published', $3, $3, CURRENT_TIMESTAMP) RETURNING id`,
-      [fields.poi_id, fields.caption || null, adminUserId]
-    );
-    return inserted.rows[0].id;
   }
+  throw new Error(`Cannot create content of type: ${contentType}`);
 }
 
 export async function requeueItem(pool, contentType, contentId) {
-  const table = tableFor(contentType);
-  await pool.query(
-    `UPDATE ${table}
-     SET moderation_status = 'pending', moderation_processed = false,
-         moderated_by = NULL, moderated_at = NULL
-     WHERE id = $1`,
-    [contentId]
-  );
+  await updateModerated(pool, contentType, contentId,
+    `moderation_status = 'pending', moderation_processed = false, moderated_by = NULL, moderated_at = NULL`);
 }
 
 
