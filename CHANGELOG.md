@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.74.2] - 2027-01-02
+
+### Changed
+
+- CI matches the sdlc template again: the image build sees the check result, a promote_tag dispatch republishes an existing release, and check can look up the PR a push merged.
+
+### Fixed
+
+- Morning events keep their real start time. A time the source wrote with a single-digit hour, such as 8:00, was read as UTC instead of Eastern and stored four or five hours early. `backend/scripts/recollect-misread-event-times.js` corrects the cmnh.org events already saved that way.
+- Media admins can now manage every photo, video and YouTube video on any place: buttons beside the photos add, caption and remove them, and a Moderation tab in Settings (also "Review Photos" in the account menu) holds the photo and video queue. The role still cannot change anything else, and the server enforces that. The queue now names each photo's place and opens the photo waiting for review instead of another one from the same place.
+  Also updates the WebSocket library behind the water taxi tracker, closing its published high-severity advisories.
+  Approving, rejecting or requeueing a photo or video in the moderation queue works again; since November every such decision had failed, for full admins too.
+- Event times written with an offset that has no colon, such as `2026-07-11T08:00-0400`, are read instead of dropped. They now mean the same as `-04:00`.
+- Approving, rejecting, requeueing or editing a photo or video in the moderation queue now shows to visitors at once; signed-out visitors could keep seeing the old state for up to five minutes. The queue's Create form no longer offers Photo, which could only fail: photos are added on the place itself.
+
+### Security
+
+- Update the backend web framework (hono) to 4.13.28 to pick up upstream fixes.
+- Updates the image library behind uploaded photos (Pillow 13.1.0), closing its published advisories, and drops the audit exception that stood in for one of them.
+
 ## [1.74.1] - 2026-12-24
 
 ### Changed
