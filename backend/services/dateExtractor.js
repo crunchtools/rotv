@@ -48,7 +48,7 @@ export function parseDateTime(raw, timezone = 'America/New_York') {
   // A bare ISO string (no Z, no ±offset) needs no parsing, only the zone applied.
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) &&
       !/[Zz]/.test(trimmed) &&
-      !/[+-]\d{2}(:\d{2})?$/.test(trimmed)) {
+      !/[+-]\d{2}(:?\d{2})?$/.test(trimmed)) {
     return localToUTC(trimmed, timezone);
   }
 
