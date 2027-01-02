@@ -60,7 +60,7 @@ args = ["-q", "-rfE", "-m", "not model"]
 # boot-gates it, with the subscription, before it publishes it. rotv-base is
 # crunchtools/rotv-base's, and the Containerfile names it by digest.
 checks = [
-  "containerfile-chains", "migration-tests", "migration-compat",
+  "containerfile-chains", "image-deps", "image-deps-test", "migration-tests", "migration-compat",
   "backend-image", "backend",
   "app-contract", "app-boot",
   "dev-image", "dev-contract",
@@ -70,6 +70,18 @@ checks = [
 [tool.sdlc.ci.containerfile-chains]
 kind = "command"
 argv = ["bash", "tests/image/lint-containerfiles.sh"]
+
+# The image server installs exactly what image-server/uv.lock pins; this fails
+# if the committed export drifts from the lock or the Containerfile stops using
+# it. A static check -- Containerfile.images itself builds in the image job.
+[tool.sdlc.ci.image-deps]
+kind = "command"
+argv = ["bash", "tests/image/check-image-deps.sh"]
+
+# Unit tests for the drift check itself, in a sandbox with a stubbed uv.
+[tool.sdlc.ci.image-deps-test]
+kind = "command"
+argv = ["bash", "tests/image/check-image-deps.test.sh"]
 
 [tool.sdlc.ci.migration-tests]
 kind = "command"
