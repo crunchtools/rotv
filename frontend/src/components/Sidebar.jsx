@@ -16,6 +16,7 @@ import PoiEvents from './sidebar/PoiEvents';
 import AssociationsTabContent from './sidebar/AssociationsTabContent';
 import RiverLevels from './sidebar/RiverLevels';
 import { track, trackerVehicle } from '../utils/analytics';
+import { saveMainImage } from '../utils/mainImage';
 
 const SIDEBAR_TAB_LABELS = {
   view: 'Info',
@@ -485,25 +486,8 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
         };
         await onSaveNewPOI(poiData);
       } else {
-        if (pendingImage) {
-          if (pendingImage.deleted) {
-            await fetch(`/api/admin/pois/${destination.id}/image`, {
-              method: 'DELETE',
-              credentials: 'include'
-            });
-          } else if (pendingImage.data) {
-            await fetch(`/api/admin/pois/${destination.id}/image-base64`, {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                imageData: pendingImage.data,
-                mimeType: pendingImage.mimeType
-              })
-            });
-          }
-          setPendingImage(null);
-        }
+        await saveMainImage(destination.id, pendingImage);
+        setPendingImage(null);
 
         const response = await fetch(`/api/admin/destinations/${destination.id}`, {
           method: 'PUT',
@@ -538,25 +522,8 @@ function Sidebar({ tourActive, poi, isLinearPoi, isNewPOI, newOrganization, isNe
 
     setSaving(true);
     try {
-      if (pendingImage) {
-        if (pendingImage.deleted) {
-          await fetch(`/api/admin/pois/${linearFeature.id}/image`, {
-            method: 'DELETE',
-            credentials: 'include'
-          });
-        } else if (pendingImage.data) {
-          await fetch(`/api/admin/pois/${linearFeature.id}/image-base64`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              imageData: pendingImage.data,
-              mimeType: pendingImage.mimeType
-            })
-          });
-        }
-        setPendingImage(null);
-      }
+      await saveMainImage(linearFeature.id, pendingImage);
+      setPendingImage(null);
 
       const { geometry: _geometry, ...dataWithoutGeometry } = editedData;
 

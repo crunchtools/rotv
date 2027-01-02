@@ -1443,29 +1443,17 @@ app.delete('/api/pois/:poiId/media/:mediaId', isAuthenticated, async (req, res) 
       return res.status(403).json({ error: 'You can only delete your own media' });
     }
 
-    await pool.query('DELETE FROM poi_media WHERE id = $1', [mediaId]);
-
-    // Row already deleted; image-server delete failure leaves an orphaned asset (see #186)
-    let imageServerDeleted = true;
+    // The file first: with its row gone, a file left behind could not be found again.
     if (media.image_server_asset_id) {
-      try {
-        await imageServerClient.deleteAsset(media.image_server_asset_id);
-      } catch (err) {
-        logger.error('Failed to delete asset from image server:', err);
-        logger.error('Orphaned asset (manual cleanup required):', media.image_server_asset_id);
-        imageServerDeleted = false;
+      const deletion = await imageServerClient.deleteAsset(media.image_server_asset_id);
+      if (!deletion.success) {
+        logger.error(`File ${media.image_server_asset_id} of media ${mediaId} not deleted:`, deletion.error);
+        return res.status(502).json({ error: 'The image server could not delete the file' });
       }
     }
 
+    await pool.query('DELETE FROM poi_media WHERE id = $1', [mediaId]);
     invalidateMosaicCache(poiId);
-
-    if (!imageServerDeleted) {
-      return res.status(202).json({
-        success: true,
-        warning: 'Media deleted from database, image cleanup pending',
-        message: 'Media deleted'
-      });
-    }
 
     res.json({ success: true, message: 'Media deleted' });
   } catch (error) {
