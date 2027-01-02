@@ -146,6 +146,13 @@ export async function swapPrimaryMedia(pool, poiId, assetId, userId) {
   invalidateMosaicCache(poiId);
 }
 
+/**
+ * Routes under /api/admin. A route that changes a place's media drops its cached
+ * copy itself, through utils/mosaicCache.js.
+ *
+ * @param {import('pg').Pool} pool
+ * @returns {import('express').Router}
+ */
 export function createAdminRouter(pool) {
   router.put('/pois/:id/coordinates', isAdmin, async (req, res) => {
     const { id } = req.params;
