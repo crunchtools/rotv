@@ -10,6 +10,7 @@ vi.mock('./McpSettings', () => ({ default: () => null }));
 
 const { default: Mosaic } = await import('./Mosaic');
 const { default: Lightbox } = await import('./Lightbox');
+const { default: MediaUploadModal } = await import('./MediaUploadModal');
 const { default: ModerationInbox } = await import('./ModerationInbox');
 const { default: UserSettings } = await import('./UserSettings');
 
@@ -84,6 +85,41 @@ describe('media controls on a place', () => {
   });
 });
 
+describe('when a caption cannot be saved', () => {
+  it('says so and keeps what was typed', async () => {
+    const onMediaUpdate = vi.fn();
+    vi.stubGlobal('alert', vi.fn());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fetch.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: 'Media admin access required' }) });
+    render(<Lightbox media={MEDIA} poiId={4} user={mediaAdmin} onClose={() => {}} onMediaUpdate={onMediaUpdate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Caption' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Caption' }), { target: { value: 'Towpath' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Caption' }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Failed to save caption: Media admin access required'));
+    expect(screen.getByRole('textbox', { name: 'Caption' }).value).toBe('Towpath');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Caption' }).disabled).toBe(false));
+    expect(onMediaUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('how many images can be added at once', () => {
+  const pickFive = (user) => {
+    auth.user = user;
+    const { container } = render(<MediaUploadModal poiId={4} onClose={() => {}} onSuccess={() => {}} />);
+    const files = [1, 2, 3, 4, 5].map(n => new File(['x'], `${n}.jpg`, { type: 'image/jpeg' }));
+    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files } });
+    return container;
+  };
+
+  it('is capped for a viewer and not for a media admin', () => {
+    expect(pickFive(viewer).querySelectorAll('.staged-image')).toHaveLength(3);
+    expect(screen.getByText(/up to 3 images at once/)).toBeTruthy();
+    cleanup();
+    expect(pickFive(mediaAdmin).querySelectorAll('.staged-image')).toHaveLength(5);
+  });
+});
+
 describe('the media admin queue', () => {
   it('has a settings tab only when there is a queue to show', () => {
     const { rerender } = render(<UserSettings user={viewer} />);
@@ -115,5 +151,20 @@ describe('the media admin queue', () => {
 
     expect((await screen.findByAltText('Porch')).getAttribute('src')).toBe('/api/assets/abc/original');
     expect(screen.getByRole('button', { name: 'Delete this image' })).toBeTruthy();
+  });
+
+  it('plays a waiting YouTube video and a waiting video file', async () => {
+    const waiting = { content_type: 'photo', poi_id: 4, moderation_status: 'pending', role: 'gallery' };
+    queueItems = [
+      { ...waiting, id: 97, media_type: 'youtube', title: 'tour link', description: 'Tour', source_url: 'https://www.youtube.com/watch?t=5&v=dQw4w9WgXcQ' },
+      { ...waiting, id: 98, media_type: 'video', title: 'video #98', image_server_asset_id: 'vid' }
+    ];
+    render(<ModerationInbox mediaOnly />);
+    fireEvent.click(await screen.findByAltText('tour link'));
+    expect((await screen.findByTitle('Tour')).getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    fireEvent.click(screen.getByRole('button', { name: 'Close lightbox' }));
+
+    fireEvent.click(screen.getByAltText('video #98'));
+    await waitFor(() => expect(document.querySelector('video.lightbox-video').getAttribute('src')).toBe('/api/assets/vid/original'));
   });
 });

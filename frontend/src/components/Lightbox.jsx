@@ -350,6 +350,7 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
             <textarea
               aria-label="Caption"
               rows={2}
+              maxLength={2000}
               autoFocus
               value={captionDraft.text}
               onChange={(e) => setCaptionDraft({ ...captionDraft, text: e.target.value })}
