@@ -91,7 +91,7 @@ describe('remote-login routes', () => {
   });
 
   it('status reports connection, expiry and staleness', async () => {
-    const xsExpiry = Math.floor(Date.parse('2027-01-01T00:00:00Z') / 1000);
+    const xsExpiry = Math.floor(Date.parse('2099-01-01T00:00:00Z') / 1000);
     pool.query.mockResolvedValueOnce({
       rows: [
         { key: 'facebook_cookies', value: JSON.stringify([{ name: 'xs', expires: xsExpiry }]), updated_at: '2026-09-26' },
@@ -100,7 +100,7 @@ describe('remote-login routes', () => {
     });
     const res = await request(admin).get('/api/admin/remote-login/facebook/status').expect(200);
     expect(res.body).toMatchObject({
-      connected: true, expires: '2027-01-01T00:00:00.000Z', is_expired: false,
+      connected: true, expires: '2099-01-01T00:00:00.000Z', is_expired: false,
       consecutive_failures: 4, possibly_stale: true
     });
   });

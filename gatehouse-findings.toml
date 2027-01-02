@@ -8,3 +8,11 @@ file = "pyproject.toml"
 evidence = "[[tool.sdlc.push.pip-audit.exceptions]]\npackage = \"pillow\"\nid = \"GHSA-rr9w-vmjp-9cg9\"\nreason = \"Crash in ImageMath integer divide and modulo; image-server uses only PIL.Image, ImageOps and ExifTags, and neither those modules nor fastembed import ImageMath. Remove when a Pillow release past 13.0.0 is locked.\"\nexpires = 2027-03-22"
 status = "not-a-bug"
 reason = "S3 fails the change that brings a vulnerable dependency in; this change brings none. Pillow 13.0.0 is already locked on master, no fixed release exists, and sdlc refuses the exception if this change altered the lock, once a fix ships, or after it expires."
+
+[[findings]]
+agent = "constitution"
+category = "constitution"
+file = "backend/scripts/recollect-misread-event-times.js"
+evidence = "/** Reads standard PG* env vars (PGHOST/PGUSER/PGPASSWORD/...); no hardcoded credentials. */\nconst pool = new Pool();"
+status = "not-a-bug"
+reason = "The script adds no secret and no new way to pass one: it connects as the backend and the other backend/scripts do, from the PG* settings the host supplies to the service. Moving the app's database password to a file is a service-wide change, not this one-off script's."
