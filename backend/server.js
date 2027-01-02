@@ -27,7 +27,7 @@ import { createVisitedRouter } from './routes/visited.js';
 import { createNotificationsRouter } from './routes/notifications.js';
 import { createTrailShapesRouter } from './routes/adminTrailShapes.js';
 import { createAdminListsRouter } from './routes/adminLists.js';
-import { isAuthenticated } from './middleware/auth.js';
+import { isAuthenticated, canManageMedia } from './middleware/auth.js';
 import { sessionSecret } from './utils/authSession.js';
 import { resolveTimezone } from './utils/requestParams.js';
 import {
@@ -1529,9 +1529,8 @@ app.delete('/api/pois/:poiId/media/:mediaId', isAuthenticated, async (req, res) 
     const media = mediaResult.rows[0];
 
     const isOwner = media.submitted_by === user.id;
-    const isAdmin = user.role === 'admin' || user.role === 'media_admin';
 
-    if (!isOwner && !isAdmin) {
+    if (!isOwner && !canManageMedia(user)) {
       return res.status(403).json({ error: 'You can only delete your own media' });
     }
 
@@ -1571,8 +1570,7 @@ app.patch('/api/pois/:poiId/media/:mediaId/set-primary', isAuthenticated, async 
     const { poiId, mediaId } = req.params;
     const user = req.user;
 
-    const isAdmin = user.role === 'admin' || user.role === 'media_admin';
-    if (!isAdmin) {
+    if (!canManageMedia(user)) {
       return res.status(403).json({ error: 'Only admins can set primary images' });
     }
 

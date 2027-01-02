@@ -1036,21 +1036,23 @@ export async function getQueue(pool, { page = 1, limit = 20, contentType = null,
     WHERE e.moderation_status = ANY($1)
     GROUP BY e.id, p.name
     UNION ALL
-    SELECT id, 'photo' AS content_type, poi_id,
+    SELECT m.id, 'photo' AS content_type, m.poi_id,
            CASE
-             WHEN media_type = 'youtube' THEN youtube_url
-             ELSE CONCAT(media_type, ' #', id)
+             WHEN m.media_type = 'youtube' THEN m.youtube_url
+             ELSE CONCAT(m.media_type, ' #', m.id)
            END AS title,
-           caption AS description,
-           moderation_status, confidence_score, ai_reasoning, NULL AS ai_issues, NULL::jsonb AS moderation_gates,
-           submitted_by, moderated_by, moderated_at, created_at, youtube_url AS source_url,
+           m.caption AS description,
+           m.moderation_status, m.confidence_score, m.ai_reasoning, NULL AS ai_issues, NULL::jsonb AS moderation_gates,
+           m.submitted_by, m.moderated_by, m.moderated_at, m.created_at, m.youtube_url AS source_url,
            NULL AS content_source, NULL::DATE AS publication_date, 0 AS date_consensus_score,
            NULL::TIMESTAMPTZ AS start_date, NULL::TIMESTAMPTZ AS end_date,
            0 AS additional_url_count,
-           media_type, image_server_asset_id, role,
-           NULL::VARCHAR AS poi_name, NULL::VARCHAR AS news_type, NULL::VARCHAR AS event_type,
+           m.media_type, m.image_server_asset_id, m.role,
+           p.name AS poi_name, NULL::VARCHAR AS news_type, NULL::VARCHAR AS event_type,
            NULL::VARCHAR AS source_name, NULL::VARCHAR AS location_details
-    FROM poi_media WHERE moderation_status = ANY($1)`;
+    FROM poi_media m
+    LEFT JOIN pois p ON m.poi_id = p.id
+    WHERE m.moderation_status = ANY($1)`;
 
   const filters = [];
   const params = [statusList];
@@ -1108,16 +1110,23 @@ export async function getQueue(pool, { page = 1, limit = 20, contentType = null,
   return { items: queueItems.rows, total: parseInt(countRow.rows[0].count), page, limit, typeCounts };
 }
 
-export async function getPendingCount(pool) {
+/**
+ * Count the items waiting for a moderator.
+ * @param {import('pg').Pool} pool
+ * @param {'news'|'event'|'photo'|null} [contentType=null] Count only this type; null counts all
+ * @returns {Promise<number>}
+ */
+export async function getPendingCount(pool, contentType = null) {
   const countRow = await pool.query(`
     SELECT COUNT(*) FROM (
-      SELECT id FROM poi_news WHERE moderation_status = 'pending'
+      SELECT 'news' AS content_type FROM poi_news WHERE moderation_status = 'pending'
       UNION ALL
-      SELECT id FROM poi_events WHERE moderation_status = 'pending'
+      SELECT 'event' FROM poi_events WHERE moderation_status = 'pending'
       UNION ALL
-      SELECT id FROM poi_media WHERE moderation_status = 'pending'
+      SELECT 'photo' FROM poi_media WHERE moderation_status = 'pending'
     ) AS pending_items
-  `);
+    WHERE $1::text IS NULL OR content_type = $1
+  `, [contentType]);
   return parseInt(countRow.rows[0].count);
 }
 

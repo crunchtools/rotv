@@ -1,14 +1,47 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Lightbox from './Lightbox';
 import { NewsCardBody, EventCardBody, formatPublicationDate } from './NewsEventsShared';
+import { useAuth } from '../hooks/useAuth';
 import useModeration, { FIELD_CONFIGS } from '../hooks/useModeration';
 import ModerationExtras, { btnStyle, inputStyle, renderFieldInput, badgeStyle, actionBtn } from './ModerationExtras';
 
-function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectPoi }) {
+const youtubeIdOf = (url) => url?.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]+)/)?.[1];
+
+// A queue row in the shape /api/pois/:id/media returns, for the lightbox.
+const queueItemAsMedia = (item) => {
+  const shared = {
+    id: item.id,
+    media_type: item.media_type,
+    role: item.role,
+    caption: item.description,
+    moderation_status: item.moderation_status
+  };
+  if (item.media_type === 'youtube') {
+    const videoId = youtubeIdOf(item.source_url);
+    return {
+      ...shared,
+      thumbnail_url: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+      embed_url: `https://www.youtube-nocookie.com/embed/${videoId}`
+    };
+  }
+  const assetUrl = `/api/assets/${item.image_server_asset_id}`;
+  return { ...shared, thumbnail_url: `${assetUrl}/thumbnail?size=small`, full_url: `${assetUrl}/original` };
+};
+
+/**
+ * The moderation queue.
+ * @param {object} props
+ * @param {() => void} [props.onCountChange]
+ * @param {number} [props.focusItemId] Open on this item
+ * @param {string} [props.focusItemTitle]
+ * @param {(poiId: number) => void} [props.onSelectPoi]
+ * @param {boolean} [props.mediaOnly=false] Photos and videos only, for media admins; the server holds them to it
+ */
+function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectPoi, mediaOnly = false }) {
   const [queue, setQueue] = useState([]);
   const [total, setTotal] = useState(0);
   const [typeCounts, setTypeCounts] = useState({ news: 0, event: 0, photo: 0 });
-  const [filter, setFilter] = useState(null);
+  const [filter, setFilter] = useState(mediaOnly ? 'photo' : null);
   const [statusFilter, setStatusFilter] = useState(() => focusItemId ? 'all' : 'pending');
   const [loading, setLoading] = useState(true);
   const [queueError, setQueueError] = useState(null);
@@ -21,8 +54,8 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
   const [idFilter, setIdFilter] = useState(() => focusItemId || null);
   const [lightboxMedia, setLightboxMedia] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(0);
-  const [lightboxPoiId, setLightboxPoiId] = useState(null);
-  const [user, setUser] = useState(null);
+  const [lightboxItem, setLightboxItem] = useState(null);
+  const { user } = useAuth();
   const [page, setPage] = useState(1);
   const LIMIT = 20;
 
@@ -69,27 +102,17 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
     return () => clearInterval(interval);
   }, [fetchQueue]);
 
-  useEffect(() => {
-    fetch('/api/user', { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then(setUser)
-      .catch((err) => {
-        console.warn('Failed to load current user:', err);
-        setUser(null);
-      });
-  }, []);
-
   const startEditingRef = React.useRef(null);
   useEffect(() => {
     if (!focusItemId) return;
     setStatusFilter('all');
-    setFilter(null);
+    setFilter(mediaOnly ? 'photo' : null);
     setSourceFilter(null);
     setSearchQuery('');
     setSearchInput(focusItemTitle || '');
     setIdFilter(focusItemId);
     setPage(1);
-  }, [focusItemId, focusItemTitle]);
+  }, [focusItemId, focusItemTitle, mediaOnly]);
 
   useEffect(() => {
     if (!focusItemId || loading || queue.length === 0) return;
@@ -115,7 +138,7 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
   const getThumbnailUrl = (item) => {
     if (!item.media_type) return null;
     if (item.media_type === 'youtube') {
-      const videoId = item.source_url?.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/)?.[1];
+      const videoId = youtubeIdOf(item.source_url);
       return videoId ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg` : null;
     } else if (item.image_server_asset_id && (item.media_type === 'image' || item.media_type === 'video')) {
       return `/api/assets/${item.image_server_asset_id}/thumbnail`;
@@ -123,31 +146,35 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
     return null;
   };
 
+  // A place's media lists only what is public or the viewer's own upload, so an
+  // item still waiting for review, or rejected, is shown on its own.
+  const loadLightboxMedia = async (item) => {
+    const response = await fetch(`/api/pois/${item.poi_id}/media`, { credentials: 'include' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const allMedia = (await response.json()).all_media || [];
+    return allMedia.some(m => m.id === item.id) ? allMedia : [queueItemAsMedia(item)];
+  };
+
   const handleOpenLightbox = async (item) => {
     if (!item.poi_id) return;
     try {
-      const response = await fetch(`/api/pois/${item.poi_id}/media`, { credentials: 'include' });
-      if (!response.ok) {
-        mod.notify('error', `Failed to load media (HTTP ${response.status})`);
-        return;
-      }
-      const poiMedia = await response.json();
-      const allMedia = poiMedia.all_media || [];
-      const index = allMedia.findIndex(m => m.id === item.id);
-      setLightboxMedia(allMedia);
-      setLightboxIndex(index >= 0 ? index : 0);
-      setLightboxPoiId(item.poi_id);
+      const media = await loadLightboxMedia(item);
+      setLightboxIndex(media.findIndex(m => m.id === item.id));
+      setLightboxItem(item);
+      setLightboxMedia(media);
     } catch (err) { mod.notify('error', `Failed to load media for lightbox: ${err.message}`); }
+  };
+
+  const closeLightbox = () => {
+    setLightboxMedia(null);
+    setLightboxIndex(0);
+    setLightboxItem(null);
   };
 
   const handleMediaUpdate = () => {
     fetchQueue();
-    if (lightboxPoiId) {
-      fetch(`/api/pois/${lightboxPoiId}/media`, { credentials: 'include' })
-        .then(r => r.json())
-        .then(poiMedia => setLightboxMedia(poiMedia.all_media || []))
-        .catch(err => console.error('Failed to refresh lightbox media:', err));
-    }
+    if (onCountChange) onCountChange();
+    closeLightbox();
   };
 
   const handleCreate = async () => {
@@ -232,19 +259,21 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
     <div className="moderation-inbox">
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <h3 style={{ margin: 0 }}>Moderation Queue</h3>
+        <h3 style={{ margin: 0 }}>{mediaOnly ? 'Photo & Video Moderation' : 'Moderation Queue'}</h3>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           {statusFilter === 'pending' && queue.length > 0 && (
             <button onClick={handleBulkRejectAll} style={btnStyle('#b71c1c')}>
               Reject All
             </button>
           )}
-          <div style={{ position: 'relative' }}>
-            <button onClick={() => setCreating(creating ? null : 'news')}
-              style={btnStyle(creating ? '#333' : '#4caf50')}>
-              + Create
-            </button>
-          </div>
+          {!mediaOnly && (
+            <div style={{ position: 'relative' }}>
+              <button onClick={() => setCreating(creating ? null : 'news')}
+                style={btnStyle(creating ? '#333' : '#4caf50')}>
+                + Create
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -261,6 +290,7 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
 
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '12px' }}>
+        {!mediaOnly && <>
         <div style={{ display: 'flex', gap: '3px' }}>
           {[{ label: 'All Types', value: null }, { label: 'News', value: 'news' }, { label: 'Events', value: 'event' }, { label: 'Photos', value: 'photo' }].map(f => (
             <button key={f.label} onClick={() => {
@@ -277,6 +307,7 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
               style={filterBtn(sourceFilter === f.value)}>{f.label}</button>
           ))}
         </div>
+        </>}
         <div style={{ display: 'flex', gap: '3px' }}>
           {[{ label: 'All', value: 'all' }, { label: 'Pending', value: 'pending' }, { label: 'Approved', value: 'approved' }, { label: 'Rejected', value: 'rejected' }].map(f => (
             <button key={f.value} onClick={() => { setStatusFilter(f.value); setPage(1);}}
@@ -383,6 +414,9 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
                   <div style={{ fontWeight: 'bold', fontSize: '0.92rem', marginBottom: '4px' }}>
                     {item.title || '(untitled)'}
                   </div>
+                  {item.poi_name && (
+                    <div style={{ fontSize: '0.83rem', color: '#555' }}>{item.poi_name}</div>
+                  )}
                   {getThumbnailUrl(item) && (
                     <div onClick={() => handleOpenLightbox(item)}
                       style={{ width: '120px', height: '90px', borderRadius: '6px',
@@ -429,8 +463,8 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
 
 
       {lightboxMedia && (
-        <Lightbox media={lightboxMedia} initialIndex={lightboxIndex} onClose={() => { setLightboxMedia(null); setLightboxIndex(0); setLightboxPoiId(null); }}
-          poiId={lightboxPoiId} user={user} onMediaUpdate={handleMediaUpdate} />
+        <Lightbox media={lightboxMedia} initialIndex={lightboxIndex} onClose={closeLightbox}
+          poiId={lightboxItem.poi_id} user={user} onMediaUpdate={handleMediaUpdate} />
       )}
     </div>
   );
