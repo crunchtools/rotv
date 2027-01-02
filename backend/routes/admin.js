@@ -192,11 +192,16 @@ async function replacePrimaryImage(pool, poiId, buffer, mimeType, filename, user
   // only orphans a file — the new photo already stands — so it is logged, not fatal.
   for (const { asset_id: oldAssetId } of oldPrimary) {
     if (oldAssetId === imageServerAssetId) continue;
-    const deletion = await imageServerClient.deleteAsset(oldAssetId);
-    if (deletion && deletion.success === false) {
-      logger.warn(`Old main image ${oldAssetId} of POI ${poiId} not deleted:`, deletion.error);
-    } else {
-      logger.info(`Deleted old image server asset: ${oldAssetId}`);
+    try {
+      const deletion = await imageServerClient.deleteAsset(oldAssetId);
+      if (deletion && deletion.success === false) {
+        logger.warn(`Old main image ${oldAssetId} of POI ${poiId} not deleted:`, deletion.error);
+      } else {
+        logger.info(`Deleted old image server asset: ${oldAssetId}`);
+      }
+    } catch (deleteError) {
+      // A thrown cleanup error must not undo a replacement that already stands.
+      logger.warn(`Old main image ${oldAssetId} of POI ${poiId} not deleted:`, deleteError.message);
     }
   }
 

@@ -109,6 +109,13 @@ describe('replacing a place\'s main image (multipart)', () => {
     expect(imageServer.deleteAsset).not.toHaveBeenCalled();
   });
 
+  it('still succeeds when deleting the old file throws: the new photo already stands', async () => {
+    imageServer.deleteAsset.mockRejectedValue(new Error('network down'));
+    const res = await postImage();
+    expect(res.status).toBe(200);
+    expect(res.body.image_server_asset_id).toBe(NEW_ASSET);
+  });
+
   it('answers 404 for a place that does not exist', async () => {
     const res = await postImage(7);
     expect(res.status).toBe(404);
