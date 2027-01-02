@@ -2018,36 +2018,39 @@ export function createAdminRouter(pool) {
     const { id } = req.params;
 
     try {
-      const poiCheck = await pool.query('SELECT id, name, poi_has_primary_image(id) AS has_primary_image FROM pois WHERE id = $1', [id]);
+      const poiCheck = await pool.query('SELECT id FROM pois WHERE id = $1', [id]);
       if (poiCheck.rows.length === 0) {
         return res.status(404).json({ error: 'POI not found' });
       }
 
-      const poi = poiCheck.rows[0];
-
-      let hasImageServerAsset = false;
-      if (imageServerClient.initialized) {
+      // The database says which image is the main one: "set as primary" changes only
+      // poi_media, so the image server may still call an older gallery photo primary.
+      // Its answer counts only for an image poi_media does not hold at all.
+      const { rows: media } = await pool.query(
+        'SELECT role, image_server_asset_id AS asset_id FROM poi_media WHERE poi_id = $1 AND image_server_asset_id IS NOT NULL',
+        [id]
+      );
+      const assetIds = media.filter(row => row.role === 'primary').map(row => row.asset_id);
+      if (assetIds.length === 0) {
         const asset = await imageServerClient.getPrimaryAsset(id);
-        if (asset) {
-          hasImageServerAsset = true;
-          try {
-            await imageServerClient.deleteAsset(asset.id);
-            logger.info(`Deleted image from image server: ${asset.id}`);
-          } catch (deleteError) {
-            logger.warn(`Failed to delete from image server (non-fatal):`, deleteError.message);
-          }
-          // swapPrimaryMedia filed the asset under poi_media; the thumbnail
-          // route would keep asking the image server for it.
-          await pool.query(
-            'DELETE FROM poi_media WHERE poi_id = $1 AND image_server_asset_id = $2',
-            [id, String(asset.id)]
-          );
-          invalidateMosaicCache(id);
-        }
+        if (asset && !media.some(row => row.asset_id === String(asset.id))) assetIds.push(String(asset.id));
+      }
+      if (assetIds.length === 0) {
+        return res.status(404).json({ error: 'Place has no main image' });
       }
 
-      if (!hasImageServerAsset && !poi.has_primary_image) {
-        return res.status(400).json({ error: 'POI has no image' });
+      for (const assetId of assetIds) {
+        // The file first: with its row gone, a file left behind could not be found again.
+        const deletion = await imageServerClient.deleteAsset(assetId);
+        if (!deletion.success) {
+          logger.error(`Main image ${assetId} of POI ${id} not deleted:`, deletion.error);
+          return res.status(502).json({ error: 'The image server could not delete the image' });
+        }
+        await pool.query(
+          'DELETE FROM poi_media WHERE poi_id = $1 AND image_server_asset_id = $2',
+          [id, assetId]
+        );
+        invalidateMosaicCache(id);
       }
 
       logger.info(`Admin ${req.user.email} deleted image for POI ${id}`);
