@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import MediaUploadModal from './MediaUploadModal';
+import { canManageMedia } from '../utils/mediaAccess';
 
 function ImageUploader({
   destinationId,
@@ -128,8 +129,6 @@ function ImageUploader({
     fileInputRef.current?.click();
   };
 
-  const isMediaAdmin = user && (user.role === 'media_admin' || user.role === 'admin');
-
   return (
     <div className="image-uploader">
       <label>Destination Image</label>
@@ -163,7 +162,7 @@ function ImageUploader({
             >
               Delete
             </button>
-            {isMediaAdmin && poiId && (
+            {canManageMedia(user) && poiId && (
               <button
                 type="button"
                 className="image-add-btn"

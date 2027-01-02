@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import MediaUploadModal from './MediaUploadModal';
 import './Lightbox.css';
 import { track } from '../utils/analytics';
+import { canManageMedia } from '../utils/mediaAccess';
+
+const isTyping = (target) => Boolean(target?.closest?.('input, textarea, select'));
 
 /**
  * Lightbox Component
@@ -15,6 +18,9 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [settingPrimary, setSettingPrimary] = useState(false);
+  // The caption being typed, kept with its item so moving to another one drops it.
+  const [captionDraft, setCaptionDraft] = useState(null);
+  const [savingCaption, setSavingCaption] = useState(false);
 
   useEffect(() => {
     track('media_view', { poi_id: poiId, count: media?.length });
@@ -31,6 +37,8 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // Arrows move the cursor and Escape leaves the field while a caption is typed.
+      if (isTyping(e.target)) return;
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowLeft') {
@@ -97,9 +105,37 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
 
   const currentMedia = media[currentIndex];
   const poiMediaUrl = `/api/pois/${poiId}/media`;
+  const mayManage = canManageMedia(user);
+  const editingCaption = captionDraft?.id === currentMedia.id;
+
+  const handleSaveCaption = async (e) => {
+    e.preventDefault();
+    setSavingCaption(true);
+    try {
+      const response = await fetch(`/api/admin/poi-media/${captionDraft.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ caption: captionDraft.text.trim() || null })
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to save caption');
+      }
+
+      setCaptionDraft(null);
+      onMediaUpdate?.();
+    } catch (error) {
+      console.error('Save caption failed:', error);
+      alert('Failed to save caption: ' + error.message);
+    } finally {
+      setSavingCaption(false);
+    }
+  };
 
   const handleDelete = async () => {
-    if (!window.confirm('Are you sure you want to delete this image?')) {
+    if (!window.confirm(`Are you sure you want to delete this ${currentMedia.media_type === 'image' ? 'image' : 'video'}?`)) {
       return;
     }
 
@@ -135,7 +171,7 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
       }
     } catch (error) {
       console.error('Delete failed:', error);
-      alert('Failed to delete image: ' + error.message);
+      alert('Failed to delete: ' + error.message);
     } finally {
       setDeleting(false);
     }
@@ -309,7 +345,24 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
         </div>
 
         {/* Caption */}
-        {currentMedia.caption && (
+        {editingCaption ? (
+          <form className="lightbox-caption-form" onSubmit={handleSaveCaption}>
+            <textarea
+              aria-label="Caption"
+              rows={2}
+              autoFocus
+              value={captionDraft.text}
+              onChange={(e) => setCaptionDraft({ ...captionDraft, text: e.target.value })}
+              onKeyDown={(e) => { if (e.key === 'Escape') setCaptionDraft(null); }}
+            />
+            <button type="submit" className="lightbox-add-media" disabled={savingCaption}>
+              {savingCaption ? 'Saving...' : 'Save Caption'}
+            </button>
+            <button type="button" className="lightbox-edit-caption" onClick={() => setCaptionDraft(null)}>
+              Cancel
+            </button>
+          </form>
+        ) : currentMedia.caption && (
           <div className="lightbox-caption">
             {currentMedia.caption}
           </div>
@@ -318,7 +371,7 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
         {/* Bottom action bar */}
         {user && (
           <div className="lightbox-bottom-bar">
-            {(currentMedia.uploaded_by_user || user.role === 'admin' || user.role === 'media_admin') && (
+            {(currentMedia.uploaded_by_user || mayManage) && (
               <button
                 className="lightbox-delete-media"
                 onClick={(e) => {
@@ -326,12 +379,23 @@ function Lightbox({ media, initialIndex = 0, onClose, poiId, user, onMediaUpdate
                   handleDelete();
                 }}
                 disabled={deleting}
-                aria-label="Delete this image"
+                aria-label={`Delete this ${currentMedia.media_type === 'image' ? 'image' : 'video'}`}
               >
                 {deleting ? 'Deleting...' : 'Delete'}
               </button>
             )}
-            {(user.role === 'admin' || user.role === 'media_admin') &&
+            {mayManage && !editingCaption && (
+              <button
+                className="lightbox-edit-caption"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCaptionDraft({ id: currentMedia.id, text: currentMedia.caption || '' });
+                }}
+              >
+                Edit Caption
+              </button>
+            )}
+            {mayManage &&
              currentMedia.role !== 'primary' &&
              ['published', 'auto_approved'].includes(currentMedia.moderation_status) && (
               <button

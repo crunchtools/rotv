@@ -3,7 +3,7 @@ import multer from 'multer';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { isAdmin, isAuthenticated } from '../middleware/auth.js';
+import { isAdmin, isAuthenticated, isMediaAdmin, canModerate } from '../middleware/auth.js';
 import { isSecretSetting } from '../utils/settingsRedaction.js';
 import { consolidateFeatures } from '../utils/geojson.js';
 import { TTL_MIN_MINUTES, TTL_MAX_MINUTES } from '../services/emailLogin.js';
@@ -1878,7 +1878,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/pois/:id/image', isAdmin, imageUpload.single('image'), async (req, res) => {
+  router.post('/pois/:id/image', isMediaAdmin, imageUpload.single('image'), async (req, res) => {
     const { id } = req.params;
 
     if (!req.file) {
@@ -1940,7 +1940,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/pois/:id/image-base64', isAdmin, async (req, res) => {
+  router.post('/pois/:id/image-base64', isMediaAdmin, async (req, res) => {
     const { id } = req.params;
     const { imageData, mimeType } = req.body;
 
@@ -2011,7 +2011,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.delete('/pois/:id/image', isAdmin, async (req, res) => {
+  router.delete('/pois/:id/image', isMediaAdmin, async (req, res) => {
     const { id } = req.params;
 
     try {
@@ -3865,13 +3865,18 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.get('/moderation/queue', isAdmin, async (req, res) => {
+  const moderatesBodyType = canModerate(req => [req.body?.type]);
+  const moderatesBodyItems = canModerate(req => (Array.isArray(req.body?.items) ? req.body.items.map(item => item?.type) : []));
+  // The queue a media admin sees holds media only, whatever the request asks for.
+  const queueTypeFor = (user, requested) => (user.is_admin ? requested || null : 'photo');
+
+  router.get('/moderation/queue', isMediaAdmin, async (req, res) => {
     try {
       const { page = 1, limit = 20, type, status = 'pending', source, search, id, sort } = req.query;
       const queueResult = await getModerationQueue(pool, {
         page: parseInt(page),
         limit: parseInt(limit),
-        contentType: type || null,
+        contentType: queueTypeFor(req.user, type),
         status,
         contentSource: source || null,
         search: search || null,
@@ -3885,9 +3890,9 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.get('/moderation/queue/count', isAdmin, async (req, res) => {
+  router.get('/moderation/queue/count', isMediaAdmin, async (req, res) => {
     try {
-      const count = await getModerationPendingCount(pool);
+      const count = await getModerationPendingCount(pool, queueTypeFor(req.user));
       res.json({ count });
     } catch (error) {
       logger.error('Error fetching moderation count:', error);
@@ -3895,7 +3900,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.get('/moderation/item/:type/:id', isAdmin, async (req, res) => {
+  router.get('/moderation/item/:type/:id', canModerate(req => [req.params.type]), async (req, res) => {
     try {
       const { type, id } = req.params;
       const item = await getModerationItemDetail(pool, type, parseInt(id));
@@ -3909,7 +3914,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/approve', isAdmin, async (req, res) => {
+  router.post('/moderation/approve', moderatesBodyType, async (req, res) => {
     try {
       const { type, id } = req.body;
       if (!type || !id) {
@@ -3923,7 +3928,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/reject', isAdmin, async (req, res) => {
+  router.post('/moderation/reject', moderatesBodyType, async (req, res) => {
     try {
       const { type, id, reason } = req.body;
       if (!type || !id) {
@@ -3937,7 +3942,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/bulk-approve', isAdmin, async (req, res) => {
+  router.post('/moderation/bulk-approve', moderatesBodyItems, async (req, res) => {
     try {
       const { items } = req.body;
       if (!items || !Array.isArray(items)) {
@@ -3951,7 +3956,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/bulk-reject', isAdmin, async (req, res) => {
+  router.post('/moderation/bulk-reject', moderatesBodyItems, async (req, res) => {
     try {
       const { items } = req.body;
       if (!items || !Array.isArray(items)) {
@@ -3965,7 +3970,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/edit-publish', isAdmin, async (req, res) => {
+  router.post('/moderation/edit-publish', moderatesBodyType, async (req, res) => {
     try {
       const { type, id, edits } = req.body;
       if (!type || !id || !edits) {
@@ -3979,7 +3984,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/save', isAdmin, async (req, res) => {
+  router.post('/moderation/save', moderatesBodyType, async (req, res) => {
     try {
       const { type, id, edits } = req.body;
       moderationSaveLogger.info('Request:', { type, id, edits });
@@ -3996,7 +4001,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/requeue', isAdmin, async (req, res) => {
+  router.post('/moderation/requeue', moderatesBodyType, async (req, res) => {
     try {
       const { type, id } = req.body;
       if (!type || !id) {
@@ -4749,7 +4754,10 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.get('/poi-media', isAdmin, async (req, res) => {
+  // Who uploaded something is an account detail, for full admins only.
+  const mediaRowFor = (user, { submitted_by_email, ...media }) => (user.is_admin ? { ...media, submitted_by_email } : media);
+
+  router.get('/poi-media', isMediaAdmin, async (req, res) => {
     try {
       const { poi_id, status } = req.query;
 
@@ -4790,14 +4798,14 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
       query += ` ORDER BY pm.created_at DESC LIMIT 100`;
 
       const mediaRows = await pool.query(query, params);
-      res.json(mediaRows.rows);
+      res.json(mediaRows.rows.map(row => mediaRowFor(req.user, row)));
     } catch (error) {
       logger.error('Error listing poi media:', error);
       res.status(500).json({ error: 'Failed to list media' });
     }
   });
 
-  router.patch('/poi-media/:id', isAdmin, async (req, res) => {
+  router.patch('/poi-media/:id', isMediaAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const { role, sort_order, caption } = req.body;
@@ -4848,7 +4856,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.delete('/poi-media/:id', isAdmin, async (req, res) => {
+  router.delete('/poi-media/:id', isMediaAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const { permanent } = req.query;
@@ -4904,7 +4912,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.get('/moderation/media', isAdmin, async (req, res) => {
+  router.get('/moderation/media', isMediaAdmin, async (req, res) => {
     try {
       const pendingMediaRows = await pool.query(`
         SELECT
@@ -4927,14 +4935,14 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
         ORDER BY pm.created_at DESC
       `);
 
-      res.json(pendingMediaRows.rows);
+      res.json(pendingMediaRows.rows.map(row => mediaRowFor(req.user, row)));
     } catch (error) {
       logger.error('Error fetching pending media:', error);
       res.status(500).json({ error: 'Failed to fetch pending media' });
     }
   });
 
-  router.post('/moderation/media/:id/approve', isAdmin, async (req, res) => {
+  router.post('/moderation/media/:id/approve', isMediaAdmin, async (req, res) => {
     try {
       const { id } = req.params;
 
@@ -4963,7 +4971,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
     }
   });
 
-  router.post('/moderation/media/:id/reject', isAdmin, async (req, res) => {
+  router.post('/moderation/media/:id/reject', isMediaAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const { reason } = req.body;

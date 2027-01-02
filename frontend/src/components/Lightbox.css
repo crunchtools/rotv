@@ -257,6 +257,7 @@
 /* Lightbox action buttons */
 .lightbox-set-primary,
 .lightbox-delete-media,
+.lightbox-edit-caption,
 .lightbox-add-media {
   width: 110px;
   color: white;
@@ -283,6 +284,35 @@
 }
 .lightbox-delete-media:hover {
   background: #c82333;
+}
+
+.lightbox-edit-caption {
+  background: #495057;
+}
+.lightbox-edit-caption:hover {
+  background: #343a40;
+}
+
+.lightbox-caption-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  max-width: 800px;
+  margin-top: 8px;
+  padding: 0 20px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.lightbox-caption-form textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font: inherit;
+  font-size: 14px;
 }
 
 .lightbox-add-media {
@@ -322,10 +352,12 @@
   .lightbox-bottom-bar {
     padding: 10px 10px;
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .lightbox-set-primary,
   .lightbox-delete-media,
+  .lightbox-edit-caption,
   .lightbox-add-media {
     width: 95px;
     padding: 8px 0;

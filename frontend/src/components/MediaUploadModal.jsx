@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { canManageMedia } from '../utils/mediaAccess';
 import './MediaUploadModal.css';
 
 const MAX_REGULAR_IMAGES = 3;
@@ -9,12 +10,12 @@ let nextStagedId = 0;
  * MediaUploadModal Component
  * Modal for uploading images, videos, or adding YouTube links.
  * The Image tab supports selecting multiple files at once: regular users may
- * stage up to MAX_REGULAR_IMAGES, admins are unlimited. Each staged image
+ * stage up to MAX_REGULAR_IMAGES, admins and media admins are unlimited. Each staged image
  * carries its own optional caption and is uploaded sequentially.
  */
 function MediaUploadModal({ poiId, onClose, onSuccess }) {
-  const { isAdmin } = useAuth();
-  const imageLimit = isAdmin ? Infinity : MAX_REGULAR_IMAGES;
+  const { user } = useAuth();
+  const imageLimit = canManageMedia(user) ? Infinity : MAX_REGULAR_IMAGES;
 
   const [activeTab, setActiveTab] = useState('image');
   const [uploading, setUploading] = useState(false);

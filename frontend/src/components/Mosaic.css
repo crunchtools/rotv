@@ -150,3 +150,28 @@
     height: 180px;
   }
 }
+
+/* Add / edit buttons under the mosaic, for people who manage media */
+.mosaic-manage-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  flex-shrink: 0;
+  background: #f5f5f5;
+}
+
+.mosaic-manage-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: white;
+  color: #333;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mosaic-manage-btn:hover {
+  background: #eee;
+}

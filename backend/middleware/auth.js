@@ -24,6 +24,32 @@ export const isAuthenticated = requireUser(() => true, 401, 'Authentication requ
 
 export const isAdmin = requireUser(user => user.is_admin, 403, 'Admin access required');
 
+/**
+ * Who may add, edit, remove and moderate photos and videos on any place.
+ * @param {{is_admin?: boolean, role?: string}|null|undefined} user
+ * @returns {boolean}
+ */
+export function canManageMedia(user) {
+  return Boolean(user && (user.is_admin || user.role === 'admin' || user.role === 'media_admin'));
+}
+
+export const isMediaAdmin = requireUser(canManageMedia, 403, 'Media admin access required');
+
+/**
+ * Guard for moderation routes shared by news, events and media: a full admin may
+ * act on any content type, a media admin only on 'photo' (every row of poi_media).
+ * @param {(req: import('express').Request) => unknown[]} typesIn The content types a request acts on
+ * @returns {import('express').RequestHandler}
+ */
+export function canModerate(typesIn) {
+  return (req, res, next) => isMediaAdmin(req, res, () => {
+    if (req.user.is_admin || typesIn(req).every(type => type === 'photo')) {
+      return next();
+    }
+    res.status(403).json({ error: 'Media admins can only moderate photos and videos' });
+  });
+}
+
 export function optionalAuth(req, res, next) {
   testBypass(req);
   next();

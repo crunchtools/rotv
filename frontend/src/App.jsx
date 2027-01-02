@@ -50,6 +50,7 @@ import StatsSettings from './components/StatsSettings';
 import { handleRovingKeyDown } from './utils/a11yUtils';
 import { initAnalytics, excludeThisDevice, track, trackerVehicle } from './utils/analytics';
 import { isParkPin } from './utils/poiKind';
+import { canManageMedia } from './utils/mediaAccess';
 
 const DEFAULT_ICON_TYPES = new Set(['visitor-center', 'waterfall', 'trail', 'mtb-trailhead', 'historic', 'bridge', 'train', 'nature', 'skiing', 'biking', 'picnic', 'camping', 'music', 'default', 'lighthouse', 'cemetery']);
 
@@ -145,6 +146,7 @@ function applyMarkerFilters(pois, activeFilters) {
 
 function AppContent() {
   const { isAuthenticated, isAdmin, role, logout, user } = useAuth();
+  const mayModerateMedia = canManageMedia(user);
   const { activeTheme, isNightMode, videoUrls } = useSeasonalTheme();
   const isMobile = useIsMobile();
   const [destinations, setDestinations] = useState([]);
@@ -800,7 +802,7 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!mayModerateMedia) return;
     refreshModerationCount();
     const interval = setInterval(refreshModerationCount, 5000);
 
@@ -813,7 +815,7 @@ function AppContent() {
       clearInterval(interval);
       window.removeEventListener('moderation-count-changed', handleCountChanged);
     };
-  }, [isAdmin, refreshModerationCount]);
+  }, [mayModerateMedia, refreshModerationCount]);
 
   const [previewCoords, setPreviewCoords] = useState(null);
 
@@ -1687,6 +1689,22 @@ function AppContent() {
     handleSelectPoi(poi);
   }, [destinations, handleSelectPoi]);
 
+  const moderationInbox = (
+    <ModerationInbox
+      mediaOnly={!isAdmin}
+      onCountChange={refreshModerationCount}
+      focusItemId={moderationFocusId}
+      focusItemTitle={moderationFocusTitle}
+      onSelectPoi={(poiId) => {
+        const poi = destinations.find(d => d.id === poiId);
+        if (poi) {
+          setSelectedDestination(poi);
+          setActiveTab('view');
+        }
+      }}
+    />
+  );
+
   const handleModerateItem = useCallback((itemId, itemTitle) => {
     setModerationFocusId(itemId);
     setModerationFocusTitle(itemTitle || null);
@@ -2293,6 +2311,14 @@ function AppContent() {
                     >
                       Settings
                     </button>
+                    {mayModerateMedia && !isAdmin && (
+                      <button
+                        className="dropdown-item-inline"
+                        onClick={() => { setShowUserDropdown(false); setActiveTab('settings'); handleSettingsTabChange('moderation'); }}
+                      >
+                        Review Photos{moderationCount > 0 ? ` (${moderationCount})` : ''}
+                      </button>
+                    )}
                     <button
                       className="dropdown-item-inline about-menu-item"
                       onClick={() => { setShowUserDropdown(false); handleTabChange('about'); }}
@@ -2608,13 +2634,7 @@ function AppContent() {
               {settingsTab === 'dataCollection' && <DataCollectionSettings />}
               {settingsTab === 'lists' && <SeasonalListsSettings />}
               {settingsTab === 'stats' && <StatsSettings />}
-              {settingsTab === 'moderation' && <ModerationInbox onCountChange={refreshModerationCount} focusItemId={moderationFocusId} focusItemTitle={moderationFocusTitle} onSelectPoi={(poiId) => {
-                const poi = destinations.find(d => d.id === poiId);
-                if (poi) {
-                  setSelectedDestination(poi);
-                  setActiveTab('view');
-                }
-              }} />}
+              {settingsTab === 'moderation' && moderationInbox}
               {settingsTab === 'jobs' && <JobsDashboard expandTarget={jobsExpandTarget} onExpandTargetConsumed={() => setJobsExpandTarget(null)} />}
               {settingsTab === 'google' && (
                 <div className="google-integration-tab">
@@ -2645,7 +2665,13 @@ function AppContent() {
             </div>
             </>
             ) : (
-              <UserSettings user={user} initialTab={settingsTab === 'newsletter' ? 'newsletter' : 'general'} />
+              <UserSettings
+                user={user}
+                initialTab={settingsTab === 'newsletter' || (settingsTab === 'moderation' && mayModerateMedia) ? settingsTab : 'general'}
+                moderation={mayModerateMedia ? moderationInbox : null}
+                moderationCount={moderationCount}
+                onTabChange={handleSettingsTabChange}
+              />
             )}
           </div>
         </main>

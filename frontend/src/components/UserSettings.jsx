@@ -4,12 +4,25 @@ import McpSettings from './McpSettings';
 import { readEmail, writeEmail, writeSubscribed } from '../utils/anonSettings';
 import { track } from '../utils/analytics';
 
-function UserSettings({ user, initialTab }) {
+/**
+ * Settings for everyone but full admins.
+ * @param {object} props
+ * @param {object|null} props.user
+ * @param {string} [props.initialTab]
+ * @param {import('react').ReactNode} [props.moderation] The photo queue, for media admins; no tab without it
+ * @param {number} [props.moderationCount=0] Photos and videos waiting
+ * @param {(tab: string) => void} [props.onTabChange]
+ */
+function UserSettings({ user, initialTab, moderation = null, moderationCount = 0, onTabChange }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'general');
 
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
+  const openTab = (tab) => {
+    setActiveTab(tab);
+    onTabChange?.(tab);
+  };
   const [email, setEmail] = useState(() => user?.email || readEmail());
   const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
@@ -65,16 +78,24 @@ function UserSettings({ user, initialTab }) {
       <nav className="settings-tabs">
         <button
           className={`settings-tab-btn ${activeTab === 'general' ? 'active' : ''}`}
-          onClick={() => setActiveTab('general')}
+          onClick={() => openTab('general')}
         >
           General
         </button>
         <button
           className={`settings-tab-btn ${activeTab === 'newsletter' ? 'active' : ''}`}
-          onClick={() => setActiveTab('newsletter')}
+          onClick={() => openTab('newsletter')}
         >
           Newsletter
         </button>
+        {moderation && (
+          <button
+            className={`settings-tab-btn ${activeTab === 'moderation' ? 'active' : ''}`}
+            onClick={() => openTab('moderation')}
+          >
+            Moderation{moderationCount > 0 ? ` (${moderationCount})` : ''}
+          </button>
+        )}
         {user?.isAdmin && (
           <button
             className={`settings-tab-btn ${activeTab === 'mcp' ? 'active' : ''}`}
@@ -199,6 +220,7 @@ function UserSettings({ user, initialTab }) {
             </div>
           </div>
         )}
+        {activeTab === 'moderation' && moderation}
         {activeTab === 'mcp' && user?.isAdmin && (
           <McpSettings />
         )}

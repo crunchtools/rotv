@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import Lightbox from './Lightbox';
+import MediaUploadModal from './MediaUploadModal';
+import { canManageMedia } from '../utils/mediaAccess';
 import './Mosaic.css';
 
 // compact: one small thumbnail that opens the gallery, for the half-height card on a phone.
 function Mosaic({ media, allMedia, poiId, user, onMediaUpdate, compact = false }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
 
   if (!media || media.length === 0) {
     return null;
@@ -99,6 +102,25 @@ function Mosaic({ media, allMedia, poiId, user, onMediaUpdate, compact = false }
             </div>
           ))}
         </div>
+      )}
+
+      {!compact && poiId && canManageMedia(user) && (
+        <div className="mosaic-manage-bar">
+          <button type="button" className="mosaic-manage-btn" onClick={() => setUploadModalOpen(true)}>
+            + Add Photo/Video
+          </button>
+          <button type="button" className="mosaic-manage-btn" onClick={() => handleImageClick(0)}>
+            Edit or Remove ({lightboxMedia.length})
+          </button>
+        </div>
+      )}
+
+      {uploadModalOpen && (
+        <MediaUploadModal
+          poiId={poiId}
+          onClose={() => setUploadModalOpen(false)}
+          onSuccess={() => { setUploadModalOpen(false); onMediaUpdate?.(); }}
+        />
       )}
 
       {lightboxOpen && (
