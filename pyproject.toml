@@ -47,6 +47,11 @@ packages = ["."]
 [tool.sdlc.push.npm-audit]
 packages = [".", "frontend", "backend"]
 
+# The two tests that load the embedding model (marked `model`) run in the
+# `embedder` check below, which has the model and no network.
+[tool.sdlc.push.pytest]
+args = ["-q", "-rfE", "-m", "not model"]
+
 # What tests.yml ran, as checks. The backend's tests run where it runs: the
 # app image, built with its devDependencies, booted under systemd.
 [tool.sdlc.ci]
@@ -59,6 +64,7 @@ checks = [
   "backend-image", "backend",
   "app-contract", "app-boot",
   "dev-image", "dev-contract",
+  "embedder-image", "embedder",
 ]
 
 [tool.sdlc.ci.containerfile-chains]
@@ -138,6 +144,23 @@ tag = "localhost/rotv-dev:ci"
 kind = "command"
 image = "localhost/rotv-dev:ci"
 argv = ["bash", "tests/image/contract.sh", "--here", "dev"]
+
+# The image server's embedding tests, on this checkout's source, inside its
+# published image: the model is in there, so nothing is downloaded and the
+# check runs with no network. A missing model fails them.
+[tool.sdlc.ci.embedder-image]
+kind = "image-build"
+containerfile = "image-server/tests/Containerfile"
+context = "image-server/tests"
+tag = "localhost/image-server-tests:ci"
+
+[tool.sdlc.ci.embedder]
+kind = "pytest-in-image"
+image = "localhost/image-server-tests:ci"
+mounts = ["image-server"]
+env = { EMBEDDING_CACHE_DIR = "/opt/fastembed-cache" }
+args = ["-q", "-rfE", "-m", "model", "-o", "pythonpath=src"]
+tests = ["image-server/tests/test_embedder.py"]
 
 [tool.sdlc.ci.images-image]
 kind = "image-build"
