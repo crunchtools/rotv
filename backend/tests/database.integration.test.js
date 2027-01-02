@@ -319,7 +319,7 @@ describe('Moderation views', () => {
       await client.query(
         `INSERT INTO poi_media (id, poi_id, media_type, image_server_asset_id, youtube_url, caption, moderation_status) VALUES
            ($1, $1, 'image', 'view-test-1', NULL, 'Porch', 'pending'),
-           ($1 + 1, $1, 'youtube', NULL, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', NULL, 'pending'),
+           ($1 + 1, $1, 'youtube', NULL, 'https://example.com/watch?v=made-up', NULL, 'pending'),
            ($1 + 2, $1, 'image', 'view-test-2', NULL, NULL, 'published')`,
         [POI_ID]
       );
@@ -328,7 +328,7 @@ describe('Moderation views', () => {
       );
       expect(waiting.rows).toEqual([
         { id: POI_ID, content_type: 'photo', title: `image #${POI_ID}`, description: 'Porch' },
-        { id: POI_ID + 1, content_type: 'photo', title: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', description: null }
+        { id: POI_ID + 1, content_type: 'photo', title: 'https://example.com/watch?v=made-up', description: null }
       ]);
     } finally {
       await client.query('ROLLBACK');
