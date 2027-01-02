@@ -200,8 +200,9 @@ async function replacePrimaryImage(pool, poiId, buffer, mimeType, filename, user
         logger.info(`Deleted old image server asset: ${oldAssetId}`);
       }
     } catch (deleteError) {
-      // A thrown cleanup error must not undo a replacement that already stands.
-      logger.warn(`Old main image ${oldAssetId} of POI ${poiId} not deleted:`, deleteError.message);
+      // A thrown cleanup error must not undo a replacement that already stands,
+      // so log any rejection value safely and carry on.
+      logger.warn(`Old main image ${oldAssetId} of POI ${poiId} not deleted:`, deleteError?.message ?? String(deleteError));
     }
   }
 

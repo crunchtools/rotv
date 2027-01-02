@@ -116,6 +116,13 @@ describe('replacing a place\'s main image (multipart)', () => {
     expect(res.body.image_server_asset_id).toBe(NEW_ASSET);
   });
 
+  it('still succeeds when the cleanup rejects with a non-Error value', async () => {
+    imageServer.deleteAsset.mockRejectedValue(null);
+    const res = await postImage();
+    expect(res.status).toBe(200);
+    expect(res.body.image_server_asset_id).toBe(NEW_ASSET);
+  });
+
   it('answers 404 for a place that does not exist', async () => {
     const res = await postImage(7);
     expect(res.status).toBe(404);
