@@ -92,6 +92,11 @@ describe('fetchOk + guarded: JSON results', () => {
     fetchMock.mockResolvedValueOnce(textResponse('gone', 500));
     await expect(imageServerClient.deleteAsset('a1')).resolves.toEqual({ success: false, error: 'Delete failed: 500' });
   });
+
+  it('deleteAsset counts an asset the server no longer has as deleted', async () => {
+    fetchMock.mockResolvedValueOnce(textResponse('Asset not found', 404));
+    await expect(imageServerClient.deleteAsset('a1')).resolves.toEqual({ success: true });
+  });
 });
 
 describe('guarded with a custom fallback: list endpoints', () => {

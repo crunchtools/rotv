@@ -23,12 +23,13 @@ class ImageServerClient {
   }
 
   // Fetch `path` from the image server; a non-2xx response throws
-  // "<failureLabel>: <status>" (plus the response body when includeBody is set).
+  // "<failureLabel>: <status>" (plus the response body when includeBody is set),
+  // with the status on the error.
   async fetchOk(path, init, failureLabel, { includeBody = false } = {}) {
     const response = await fetch(`${this.serverUrl}${path}`, init);
     if (!response.ok) {
       const detail = includeBody ? ` - ${await response.text()}` : '';
-      throw new Error(`${failureLabel}: ${response.status}${detail}`);
+      throw Object.assign(new Error(`${failureLabel}: ${response.status}${detail}`), { status: response.status });
     }
     return response;
   }
@@ -213,7 +214,7 @@ class ImageServerClient {
       await this.fetchOk(`/api/assets/${assetId}`, { method: 'DELETE' }, 'Delete failed');
       logger.info(`Deleted asset: ${assetId}`);
       return { success: true };
-    });
+    }, error => (error.status === 404 ? { success: true } : { success: false, error: error.message })); // 404: already gone
   }
 
   async getPoiAssets(poiId, options = {}) {
