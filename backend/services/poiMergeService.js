@@ -186,7 +186,6 @@ const PLAIN_REPOINTS = [
   ['trail_status', 'poi_id'],
   ['trip_stops', 'poi_id'],
   ['river_gauges', 'river_poi_id'],
-  ['photo_submissions', 'poi_id'],
   ['poi_newsletter_sources', 'poi_id'],
   ['poi_list_items', 'poi_id'],
   ['user_list_checkins', 'poi_id'],

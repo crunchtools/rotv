@@ -167,7 +167,7 @@ function DataCollectionSettings() {
   const [playwrightTesting, setPlaywrightTesting] = useState(false);
 
   const [moderationConfig, setModerationConfig] = useState({
-    enabled: true, autoApproveEnabled: true, newsDateThreshold: 4, photoSubmissionsEnabled: false
+    enabled: true, autoApproveEnabled: true, newsDateThreshold: 4
   });
   const [moderationConfigSaving, setModerationConfigSaving] = useState(false);
 
@@ -294,8 +294,7 @@ function DataCollectionSettings() {
       setModerationConfig({
         enabled: settings.moderation_enabled?.value !== 'false',
         autoApproveEnabled: settings.moderation_auto_approve_enabled?.value !== 'false',
-        newsDateThreshold: parseInt(settings.moderation_news_date_threshold?.value) || 4,
-        photoSubmissionsEnabled: settings.photo_submissions_enabled?.value === 'true'
+        newsDateThreshold: parseInt(settings.moderation_news_date_threshold?.value) || 4
       });
       applyDomainLists(settings);
       setMaxConcurrency(positiveIntOr(settings.max_concurrency?.value, 10));
@@ -390,8 +389,7 @@ function DataCollectionSettings() {
   const handleSaveModerationConfig = () => saveSettingsGroup(setModerationConfigSaving, [
     ['moderation_enabled', String(moderationConfig.enabled)],
     ['moderation_auto_approve_enabled', String(moderationConfig.autoApproveEnabled)],
-    ['moderation_news_date_threshold', String(moderationConfig.newsDateThreshold)],
-    ['photo_submissions_enabled', String(moderationConfig.photoSubmissionsEnabled)]
+    ['moderation_news_date_threshold', String(moderationConfig.newsDateThreshold)]
   ], 'Moderation configuration saved', 'Failed to save moderation config');
 
   // Single save for the unified News & Events Filters section — persists all
@@ -708,13 +706,6 @@ function DataCollectionSettings() {
               <input type="number" value={moderationConfig.newsDateThreshold} onChange={e => setModerationConfig({...moderationConfig, newsDateThreshold: parseInt(e.target.value) || 0})}
                 min="0" max="8" step="1" disabled={moderationConfigSaving || !moderationConfig.enabled || !moderationConfig.autoApproveEnabled} style={{ width: '80px' }} />
               <span className="config-hint">Score 0-8 (recommended: 4)</span>
-            </div>
-            <div className="config-row">
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <input type="checkbox" checked={moderationConfig.photoSubmissionsEnabled} onChange={e => setModerationConfig({...moderationConfig, photoSubmissionsEnabled: e.target.checked})} disabled={moderationConfigSaving} />
-                Allow Photo Submissions
-              </label>
-              <span className="config-hint">Let authenticated users submit photos for POIs</span>
             </div>
             <button className="action-btn primary" onClick={handleSaveModerationConfig} disabled={moderationConfigSaving}>
               {moderationConfigSaving ? 'Saving...' : 'Save Moderation Configuration'}

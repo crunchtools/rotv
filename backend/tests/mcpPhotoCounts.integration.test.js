@@ -75,7 +75,7 @@ describe('photo counts in the MCP tools', () => {
     await client.query(
       `INSERT INTO poi_media (poi_id, media_type, image_server_asset_id, youtube_url, moderation_status) VALUES
          ($1, 'image', 'photo-counts-1', NULL, 'pending'),
-         ($1, 'youtube', NULL, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'pending'),
+         ($1, 'youtube', NULL, 'https://example.com/watch?v=made-up', 'pending'),
          ($1, 'image', 'photo-counts-2', NULL, 'published')`,
       [POI_ID]
     );
