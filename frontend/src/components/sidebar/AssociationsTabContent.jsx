@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 
-function AssociationsTabContent({ poi, associations, allDestinations, allLinearFeatures, allVirtualPois, onSelectDestination, onSelectLinearFeature, isAdmin, editMode, onAssociationsChanged, onStartDrawingAssociations }) {
+function AssociationsTabContent({ poi, associations, allDestinations, allLinearFeatures, allVirtualPois, onSelectDestination, onSelectLinearFeature, mayEditPlaces, editMode, onAssociationsChanged, onStartDrawingAssociations }) {
   const [isAdding, setIsAdding] = useState(false);
   const [selectedNewPois, setSelectedNewPois] = useState(new Set());
   const [deleting, setDeleting] = useState(null);
@@ -121,7 +121,7 @@ function AssociationsTabContent({ poi, associations, allDestinations, allLinearF
     }
   };
 
-  if (poiAssociations.length === 0 && !ownerOrg && ownedPois.length === 0 && !isAdmin) {
+  if (poiAssociations.length === 0 && !ownerOrg && ownedPois.length === 0 && !mayEditPlaces) {
     return (
       <div className="sidebar-tab-empty">
         No associated entities for this location.
@@ -141,7 +141,7 @@ function AssociationsTabContent({ poi, associations, allDestinations, allLinearF
                 : 'Organizations associated with this location.'}
             </p>
           </div>
-          {isAdmin && editMode && isVirtualPoi && !isAdding && (
+          {mayEditPlaces && editMode && isVirtualPoi && !isAdding && (
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button
                 onClick={() => {
@@ -252,7 +252,7 @@ function AssociationsTabContent({ poi, associations, allDestinations, allLinearF
                       )}
                     </div>
                   </div>
-                  {isAdmin && editMode && isVirtualPoi && !associatedPoi._isOwned && (
+                  {mayEditPlaces && editMode && isVirtualPoi && !associatedPoi._isOwned && (
                     <button
                       onClick={() => handleDeleteAssociation(associatedPoi._assocId, associatedPoi.name)}
                       className="btn-delete-association"

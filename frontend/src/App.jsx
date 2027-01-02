@@ -51,6 +51,7 @@ import { handleRovingKeyDown } from './utils/a11yUtils';
 import { initAnalytics, excludeThisDevice, track, trackerVehicle } from './utils/analytics';
 import { isParkPin } from './utils/poiKind';
 import { canManageMedia } from './utils/mediaAccess';
+import { canEditPlaces } from './utils/placeAccess';
 
 const DEFAULT_ICON_TYPES = new Set(['visitor-center', 'waterfall', 'trail', 'mtb-trailhead', 'historic', 'bridge', 'train', 'nature', 'skiing', 'biking', 'picnic', 'camping', 'music', 'default', 'lighthouse', 'cemetery']);
 
@@ -146,6 +147,7 @@ function applyMarkerFilters(pois, activeFilters) {
 
 function AppContent() {
   const { isAuthenticated, isAdmin, role, logout, user } = useAuth();
+  const mayEditPlaces = canEditPlaces(user);
   const mayModerateMedia = canManageMedia(user);
   const { activeTheme, isNightMode, videoUrls } = useSeasonalTheme();
   const isMobile = useIsMobile();
@@ -2695,7 +2697,7 @@ function AppContent() {
           selectedPoi={selectedPoi}
           selectedIsLinear={selectedKind === 'linear'}
           onSelectPoi={handleMapSelectPoi}
-          isAdmin={isAdmin}
+          mayEditPlaces={mayEditPlaces}
           onDestinationUpdate={handleDestinationUpdate}
           onDestinationCreate={handleDestinationCreate}
           editMode={editMode}
@@ -2835,6 +2837,7 @@ function AppContent() {
             navigate('/mtb-trail-status');
           }}
           isAdmin={isAdmin}
+          mayEditPlaces={mayEditPlaces}
           user={user}
           editMode={editMode}
           onPoiUpdate={handlePoiUpdate}

@@ -47,7 +47,7 @@ const requests = () => fetch.mock.calls.filter(([, o]) => o?.method).map(([url, 
 async function save(poi, change) {
   render(
     <MemoryRouter>
-      <Sidebar poi={poi} isLinearPoi={poi === trail} isAdmin editMode user={admin} onPoiUpdate={onPoiUpdate} onClose={() => {}} />
+      <Sidebar poi={poi} isLinearPoi={poi === trail} isAdmin mayEditPlaces editMode user={admin} onPoiUpdate={onPoiUpdate} onClose={() => {}} />
     </MemoryRouter>
   );
   fireEvent.click(await screen.findByRole('button', { name: change }));

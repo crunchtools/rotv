@@ -3,7 +3,7 @@ import multer from 'multer';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { isAdmin, isMediaAdmin, canModerate } from '../middleware/auth.js';
+import { isAdmin, isMediaAdmin, isPoiAdmin, canModerate } from '../middleware/auth.js';
 import { isSecretSetting } from '../utils/settingsRedaction.js';
 import { consolidateFeatures } from '../utils/geojson.js';
 import { TTL_MIN_MINUTES, TTL_MAX_MINUTES } from '../services/emailLogin.js';
@@ -260,7 +260,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.put('/destinations/:id/coordinates', isAdmin, async (req, res) => {
+  router.put('/destinations/:id/coordinates', isPoiAdmin, async (req, res) => {
     const { id } = req.params;
     const { latitude, longitude } = req.body;
 
@@ -384,7 +384,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.put('/destinations/:id', isAdmin, guardPoiName, async (req, res) => {
+  router.put('/destinations/:id', isPoiAdmin, guardPoiName, async (req, res) => {
     const { id } = req.params;
     const allowedFields = [
       'name', 'latitude', 'longitude', 'navigation_latitude', 'navigation_longitude',
@@ -439,7 +439,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.post('/destinations', isAdmin, guardPoiName, async (req, res) => {
+  router.post('/destinations', isPoiAdmin, guardPoiName, async (req, res) => {
     const { name, latitude, longitude } = req.body;
 
     if (!name || !name.trim()) {
@@ -501,7 +501,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.post('/pois', isAdmin, guardPoiName, async (req, res) => {
+  router.post('/pois', isPoiAdmin, guardPoiName, async (req, res) => {
     const { name, poi_roles, latitude, longitude } = req.body;
 
     if (!name || !name.trim()) {
@@ -2217,7 +2217,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.put('/linear-features/:id', isAdmin, guardPoiName, async (req, res) => {
+  router.put('/linear-features/:id', isPoiAdmin, guardPoiName, async (req, res) => {
     try {
       const { id } = req.params;
       const allowedFields = [
@@ -3096,7 +3096,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.delete('/poi-associations/:id', isAdmin, async (req, res) => {
+  router.delete('/poi-associations/:id', isPoiAdmin, async (req, res) => {
     try {
       const { id } = req.params;
 
@@ -3117,7 +3117,7 @@ export function createAdminRouter(pool) {
     }
   });
 
-  router.post('/poi-associations/batch', isAdmin, async (req, res) => {
+  router.post('/poi-associations/batch', isPoiAdmin, async (req, res) => {
     try {
       const { virtual_poi_id, physical_poi_ids, association_type } = req.body;
 
