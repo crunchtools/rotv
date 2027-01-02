@@ -80,6 +80,7 @@ import {
   getDisplaySlots as getTrailDisplaySlots
 } from '../services/trailStatusService.js';
 import imageServerClient from '../services/imageServerClient.js';
+import { invalidateMosaicCache } from '../utils/mosaicCache.js';
 import { runRiverLevelsCollection } from '../services/riverLevelsService.js';
 import { logInfo, logError, flush as flushJobLogs } from '../services/jobLogger.js';
 import { createLogger } from '../utils/logger.js';
@@ -110,7 +111,8 @@ function parseOAuthCredentials(user) {
 /**
  * Atomic swap: delete the POI's old primary image row and insert the new one
  * (admin uploads bypass moderation). Runs on one checked-out client, because
- * BEGIN/COMMIT via pool.query can land on different connections.
+ * BEGIN/COMMIT via pool.query can land on different connections. Once committed,
+ * visitors' cached media for the place is dropped.
  *
  * @param {import('pg').Pool} pool
  * @param {number|string} poiId - POI whose primary image is replaced.
@@ -141,9 +143,17 @@ export async function swapPrimaryMedia(pool, poiId, assetId, userId) {
   } finally {
     client.release();
   }
+  invalidateMosaicCache(poiId);
 }
 
-export function createAdminRouter(pool, invalidateMosaicCache) {
+/**
+ * Routes under /api/admin. A route that changes a place's media drops its cached
+ * copy itself, through utils/mosaicCache.js.
+ *
+ * @param {import('pg').Pool} pool
+ * @returns {import('express').Router}
+ */
+export function createAdminRouter(pool) {
   router.put('/pois/:id/coordinates', isAdmin, async (req, res) => {
     const { id } = req.params;
     const { latitude, longitude } = req.body;
@@ -2039,6 +2049,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
             'DELETE FROM poi_media WHERE poi_id = $1 AND image_server_asset_id = $2',
             [id, String(asset.id)]
           );
+          invalidateMosaicCache(id);
         }
       }
 
@@ -4848,9 +4859,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
         return res.status(404).json({ error: 'Media not found' });
       }
 
-      if (invalidateMosaicCache) {
-        invalidateMosaicCache(mediaUpdate.rows[0].poi_id);
-      }
+      invalidateMosaicCache(mediaUpdate.rows[0].poi_id);
 
       res.json({ success: true, media: mediaUpdate.rows[0] });
     } catch (error) {
@@ -4885,9 +4894,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
 
         await pool.query('DELETE FROM poi_media WHERE id = $1', [id]);
 
-        if (invalidateMosaicCache) {
-          invalidateMosaicCache(media.poi_id);
-        }
+        invalidateMosaicCache(media.poi_id);
 
         res.json({ success: true, message: 'Media permanently deleted' });
       } else {
@@ -4903,9 +4910,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
           return res.status(404).json({ error: 'Media not found' });
         }
 
-        if (invalidateMosaicCache) {
-          invalidateMosaicCache(softDelete.rows[0].poi_id);
-        }
+        invalidateMosaicCache(softDelete.rows[0].poi_id);
 
         res.json({ success: true, message: 'Media deleted' });
       }
@@ -4963,9 +4968,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
         return res.status(404).json({ error: 'Pending media not found' });
       }
 
-      if (invalidateMosaicCache) {
-        invalidateMosaicCache(approvedMedia.rows[0].poi_id);
-      }
+      invalidateMosaicCache(approvedMedia.rows[0].poi_id);
 
       res.json({ success: true, media: approvedMedia.rows[0] });
     } catch (error) {
@@ -4994,9 +4997,7 @@ export function createAdminRouter(pool, invalidateMosaicCache) {
         return res.status(404).json({ error: 'Pending media not found' });
       }
 
-      if (invalidateMosaicCache) {
-        invalidateMosaicCache(rejectedMedia.rows[0].poi_id);
-      }
+      invalidateMosaicCache(rejectedMedia.rows[0].poi_id);
 
       res.json({ success: true, media: rejectedMedia.rows[0] });
     } catch (error) {
