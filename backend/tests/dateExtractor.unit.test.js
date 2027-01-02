@@ -3,8 +3,8 @@
  * Tests the consensus date pipeline:
  *   extractUrlDate → normalizeDateSources → scoreDateConsensus (with LLM multi-vote)
  */
-import { describe, it, expect } from 'vitest';
-import { extractUrlDate, extractWebTracDates, easternDay, publicationJsonLdDates, normalizeDateSources, scoreDateConsensus } from '../services/dateExtractor.js';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { extractUrlDate, extractWebTracDates, easternDay, publicationJsonLdDates, normalizeDateSources, parseDateTime, scoreDateConsensus } from '../services/dateExtractor.js';
 import { normalizeRenderUrl } from '../services/newsService.js';
 
 describe('extractUrlDate', () => {
@@ -304,6 +304,46 @@ describe('normalizeRenderUrl', () => {
 
   it('leaves non-Instagram URLs unchanged', () => {
     expect(normalizeRenderUrl('https://www.example.com/reel/123')).toBe('https://www.example.com/reel/123');
+  });
+});
+
+// Production runs in UTC, where an unapplied zone stored 8 am Eastern as 08:00 UTC (#970).
+describe.each(['UTC', 'America/New_York'])('parseDateTime on a server in %s', (serverZone) => {
+  const originalZone = process.env.TZ;
+  beforeAll(() => { process.env.TZ = serverZone; });
+  afterAll(() => {
+    if (originalZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalZone;
+  });
+
+  it.each([
+    ['2027-07-10T8:00', '2027-07-10T12:00:00'],
+    ['2027-07-10T8:30', '2027-07-10T12:30:00'],
+    ['2027-01-16T8:00', '2027-01-16T13:00:00'],
+    ['2027-01-16T8:30', '2027-01-16T13:30:00'],
+    ['2027-07-10T08:00:00', '2027-07-10T12:00:00'],
+    ['2027-01-16 08:30:00', '2027-01-16T13:30:00'],
+    ['July 10, 2027 8:00 AM', '2027-07-10T12:00:00'],
+    ['January 16, 2027 8:30 am', '2027-01-16T13:30:00'],
+    ['January 16, 2027 4:00 PM', '2027-01-16T21:00:00'],
+    ['January 16, 2027 12:00 AM', '2027-01-16T05:00:00']
+  ])('reads %s as Eastern', (raw, utc) => {
+    expect(parseDateTime(raw)).toBe(utc);
+  });
+
+  it('uses the offset in force on the event date, either side of a clock change', () => {
+    expect(parseDateTime('2027-03-13T8:00')).toBe('2027-03-13T13:00:00');
+    expect(parseDateTime('2027-03-14T8:00')).toBe('2027-03-14T12:00:00');
+  });
+
+  it('honors a zone or offset written in the text', () => {
+    expect(parseDateTime('2027-07-10T8:00-04:00')).toBe('2027-07-10T12:00:00');
+    expect(parseDateTime('2027-07-10T12:00:00Z')).toBe('2027-07-10T12:00:00');
+    expect(parseDateTime('January 16, 2027 8:00 AM EST')).toBe('2027-01-16T13:00:00');
+  });
+
+  it('places a bare date at noon Eastern', () => {
+    expect(parseDateTime('2027-07-10')).toBe('2027-07-10T16:00:00');
   });
 });
 

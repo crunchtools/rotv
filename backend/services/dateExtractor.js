@@ -45,8 +45,7 @@ export function parseDateTime(raw, timezone = 'America/New_York') {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  // chrono-node ignores the timezone parameter for bare ISO strings (no Z, no ±offset)
-  // and treats them as UTC. Use localToUTC for correct interpretation.
+  // A bare ISO string (no Z, no ±offset) needs no parsing, only the zone applied.
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) &&
       !/[Zz]/.test(trimmed) &&
       !/[+-]\d{2}(:\d{2})?$/.test(trimmed)) {
@@ -56,8 +55,18 @@ export function parseDateTime(raw, timezone = 'America/New_York') {
   const parsedDates = chronoParse(trimmed, timezone);
   if (parsedDates.length === 0) return null;
 
-  const d = parsedDates[0].start.date();
-  return d.toISOString().substring(0, 19);
+  const start = parsedDates[0].start;
+  if (start.isCertain('timezoneOffset')) {
+    return start.date().toISOString().substring(0, 19);
+  }
+
+  // No zone in the text: the clock time is local to `timezone`. chrono only knows zone
+  // abbreviations, so it drops an IANA name and start.date() would read the time in the
+  // server's zone, UTC in production. That stored "T8:00" as 08:00 UTC (#970).
+  const pad = (n) => String(n).padStart(2, '0');
+  const day = `${start.get('year')}-${pad(start.get('month'))}-${pad(start.get('day'))}`;
+  const clock = [start.get('hour'), start.get('minute'), start.get('second')].map(n => pad(n ?? 0)).join(':');
+  return localToUTC(`${day}T${clock}`, timezone);
 }
 
 
