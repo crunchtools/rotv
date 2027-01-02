@@ -18,19 +18,20 @@ const pool = new pg.Pool({
   user: process.env.PGUSER || 'rotv',
   password: process.env.PGPASSWORD
 });
-const userIds = [];
-let poiId;
-let newsId;
+// Fixed ids, as in the other suites on this database: they insert with ids of their
+// own, so the sequences can hand out one that is taken.
+const poiId = 998501;
+const newsId = 998501;
+const USER_IDS = { viewer: 998501, media_admin: 998502 };
 
 async function signIn(role) {
   const email = `${role}-${Date.now()}@example.org`;
-  const { rows: [user] } = await pool.query(
-    `INSERT INTO users (email, name, oauth_provider, oauth_provider_id, is_admin, role, email_verified_at)
-     VALUES ($1::varchar, $2, 'email', $1::varchar, false, $2, NOW()) RETURNING id`,
-    [email, role]
+  await pool.query(
+    `INSERT INTO users (id, email, name, oauth_provider, oauth_provider_id, is_admin, role, email_verified_at)
+     VALUES ($1, $2::varchar, $3, 'email', $2::varchar, false, $3, NOW())`,
+    [USER_IDS[role], email, role]
   );
-  userIds.push(user.id);
-  await pool.query('INSERT INTO user_passwords (user_id, hash) VALUES ($1, $2)', [user.id, await hashPassword(PASSWORD)]);
+  await pool.query('INSERT INTO user_passwords (user_id, hash) VALUES ($1, $2)', [USER_IDS[role], await hashPassword(PASSWORD)]);
   const agent = request.agent(BASE_URL);
   await agent.post('/auth/password/login').send({ email, password: PASSWORD }).expect(200);
   return agent;
@@ -38,16 +39,22 @@ async function signIn(role) {
 
 const mediaRow = async (id) => (await pool.query('SELECT * FROM poi_media WHERE id = $1', [id])).rows[0];
 
+async function removeFixtures() {
+  await pool.query('DELETE FROM pois WHERE id = $1', [poiId]);
+  await pool.query('DELETE FROM users WHERE id = ANY($1)', [Object.values(USER_IDS)]);
+}
+
 beforeAll(async () => {
-  poiId = (await pool.query(`INSERT INTO pois (name, poi_roles) VALUES ('Media Admin Test Quarry', '{point}') RETURNING id`)).rows[0].id;
-  newsId = (await pool.query(
-    `INSERT INTO poi_news (poi_id, title, moderation_status) VALUES ($1, 'Media admin test news', 'pending') RETURNING id`, [poiId]
-  )).rows[0].id;
+  await removeFixtures();
+  await pool.query(`INSERT INTO pois (id, name, poi_roles) VALUES ($1, 'Media Admin Test Quarry', '{point}')`, [poiId]);
+  await pool.query(
+    `INSERT INTO poi_news (id, poi_id, title, moderation_status) VALUES ($1, $2, 'Media admin test news', 'pending')`,
+    [newsId, poiId]
+  );
 });
 
 afterAll(async () => {
-  await pool.query('DELETE FROM pois WHERE id = $1', [poiId]);
-  await pool.query('DELETE FROM users WHERE id = ANY($1)', [userIds]);
+  await removeFixtures();
   await pool.end();
 });
 
@@ -69,7 +76,21 @@ describe('a signed-in media admin', () => {
     await viewer.post('/api/admin/moderation/approve').send({ type: 'photo', id }).expect(403);
 
     await mediaAdmin.patch(`/api/admin/poi-media/${id}`).send({ caption: 'Deep Lock Quarry tour' }).expect(200);
-    await mediaAdmin.post('/api/admin/moderation/approve').send({ type: 'photo', id }).expect(200);
+    const statusAfter = async (action, body) => {
+      await mediaAdmin.post(`/api/admin/moderation/${action}`).send(body).expect(200);
+      return (await mediaRow(id)).moderation_status;
+    };
+    expect(await statusAfter('reject', { type: 'photo', id })).toBe('rejected');
+    expect(await statusAfter('requeue', { type: 'photo', id })).toBe('pending');
+    expect(await statusAfter('bulk-reject', { items: [{ type: 'photo', id }] })).toBe('rejected');
+    expect(await statusAfter('requeue', { type: 'photo', id })).toBe('pending');
+    expect(await statusAfter('bulk-approve', { items: [{ type: 'photo', id }] })).toBe('published');
+    expect(await statusAfter('requeue', { type: 'photo', id })).toBe('pending');
+    expect(await statusAfter('save', { type: 'photo', id, edits: { caption: 'Lock 28 tour' } })).toBe('pending');
+    expect((await mediaRow(id)).caption).toBe('Lock 28 tour');
+    expect(await statusAfter('edit-publish', { type: 'photo', id, edits: { caption: 'Deep Lock Quarry tour' } })).toBe('published');
+    expect(await statusAfter('requeue', { type: 'photo', id })).toBe('pending');
+    expect(await statusAfter('approve', { type: 'photo', id })).toBe('published');
     await viewer.patch(`/api/pois/${poiId}/media/${id}/set-primary`).expect(403);
     await mediaAdmin.patch(`/api/pois/${poiId}/media/${id}/set-primary`).expect(200);
     expect(await mediaRow(id)).toMatchObject({ caption: 'Deep Lock Quarry tour', moderation_status: 'published', role: 'primary' });
@@ -82,7 +103,7 @@ describe('a signed-in media admin', () => {
     }
 
     await mediaAdmin.put(`/api/admin/pois/${poiId}`).send({ name: 'Renamed' }).expect(403);
-    await mediaAdmin.delete(`/api/admin/pois/${poiId}`).expect(403);
+    await mediaAdmin.delete(`/api/admin/destinations/${poiId}`).expect(403);
     await mediaAdmin.post('/api/admin/moderation/approve').send({ type: 'news', id: newsId }).expect(403);
     await mediaAdmin.get('/api/admin/users').expect(403);
     await mediaAdmin.get('/api/admin/lists').expect(403);
