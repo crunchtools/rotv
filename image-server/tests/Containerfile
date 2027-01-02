@@ -1,0 +1,8 @@
+# The published image server, as a place to run the embedding tests offline
+# ([tool.sdlc.ci.embedder]). It carries the model in /opt/fastembed-cache, and
+# the digest pins it: Qdrant/bge-small-en-v1.5-onnx-Q at aa8f8b06.
+# Changing DEFAULT_EMBEDDING_MODEL: fetch the new model in a RUN here until a
+# released image carries it, then move the digest.
+FROM quay.io/crunchtools/images-rotv:1.74.2@sha256:d006a3db52bb820f66e0c99a014ba97bbfb7e4263a09843bd43248655e4983e7
+# sdlc's pytest-in-image starts `python`; the image has only python3.12
+RUN ln -s python3.12 /usr/bin/python

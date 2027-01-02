@@ -66,6 +66,15 @@ The `backend` check runs the backend suite where the backend runs:
 5. Restart rotv-backend, wait again, run npm --prefix /app test
 ```
 
+### The embedder check
+
+Image-server's tests run in the `pytest` check, except the two that load the
+embedding model. Those run in the `embedder` check, inside the published
+`images-rotv` image, which carries the model, with no network. The image's
+digest in `image-server/tests/Containerfile` pins the model, and a missing
+model fails the check. To run it alone: `.sdlc/bin/sdlc embedder-image`, then
+`.sdlc/bin/sdlc embedder`.
+
 ### The image checks
 
 Each run builds every image (`Containerfile`, `.base`, `.dev`, `.images`) and

@@ -11,7 +11,7 @@ def test_embed_texts_empty() -> None:
     assert result == []
 
 
-@pytest.mark.slow
+@pytest.mark.model
 def test_embed_texts_single() -> None:
     """Single text produces a 384-dim vector."""
     from image_server.embedder import embed_texts
@@ -22,7 +22,7 @@ def test_embed_texts_single() -> None:
     assert all(isinstance(v, float) for v in result[0])
 
 
-@pytest.mark.slow
+@pytest.mark.model
 def test_embed_query() -> None:
     """Query embedding produces a 384-dim vector."""
     from image_server.embedder import embed_query
