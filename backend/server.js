@@ -898,82 +898,15 @@ async function initDatabase() {
     await client.query(`ALTER TABLE poi_events ADD COLUMN IF NOT EXISTS moderation_processed BOOLEAN DEFAULT FALSE`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_poi_events_moderation ON poi_events(moderation_status)`);
 
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS photo_submissions (
-        id SERIAL PRIMARY KEY,
-        poi_id INTEGER REFERENCES pois(id) ON DELETE CASCADE,
-        image_server_asset_id VARCHAR(255),
-        original_filename VARCHAR(500),
-        submitted_by INTEGER REFERENCES users(id),
-        caption TEXT,
-        moderation_status VARCHAR(20) DEFAULT 'pending',
-        confidence_score DECIMAL(3,2),
-        ai_reasoning TEXT,
-        moderated_by INTEGER REFERENCES users(id),
-        moderated_at TIMESTAMP,
-        moderation_processed BOOLEAN DEFAULT FALSE,
-        weekly_newsletter BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-    await client.query(`CREATE INDEX IF NOT EXISTS idx_photo_submissions_status ON photo_submissions(moderation_status)`);
-    await client.query(`CREATE INDEX IF NOT EXISTS idx_photo_submissions_poi ON photo_submissions(poi_id)`);
-
-    await client.query(`DROP VIEW IF EXISTS moderation_queue CASCADE`);
-    await client.query(`
-      CREATE VIEW moderation_queue AS
-        SELECT id, 'news' AS content_type, poi_id, title, summary AS description,
-               moderation_status, confidence_score, ai_reasoning,
-               submitted_by, moderated_by, moderated_at, collection_date AS created_at,
-               content_source, publication_date, date_consensus_score
-        FROM poi_news WHERE moderation_status = 'pending'
-        UNION ALL
-        SELECT id, 'event' AS content_type, poi_id, title, description,
-               moderation_status, confidence_score, ai_reasoning,
-               submitted_by, moderated_by, moderated_at, collection_date AS created_at,
-               content_source, publication_date, date_consensus_score
-        FROM poi_events WHERE moderation_status = 'pending'
-        UNION ALL
-        SELECT id, 'photo' AS content_type, poi_id, original_filename AS title, caption AS description,
-               moderation_status, confidence_score, ai_reasoning,
-               submitted_by, moderated_by, moderated_at, created_at,
-               NULL AS content_source, NULL::DATE AS publication_date, 0 AS date_consensus_score
-        FROM photo_submissions WHERE moderation_status = 'pending'
-        ORDER BY created_at DESC
-    `);
-
+    // Migrations 002 and 036 make this view again on every boot, photos from the old table included.
+    // Nothing reads it: the digest asks the tables itself.
     await client.query(`DROP VIEW IF EXISTS newsletter_digest CASCADE`);
-    await client.query(`
-      CREATE VIEW newsletter_digest AS
-        SELECT id, 'news' AS content_type, poi_id, title, summary AS description,
-               collection_date AS created_at, moderated_at, content_source
-        FROM poi_news
-        WHERE moderation_status IN ('published', 'auto_approved')
-          AND weekly_newsletter = TRUE
-          AND collection_date >= NOW() - INTERVAL '7 days'
-        UNION ALL
-        SELECT id, 'event' AS content_type, poi_id, title, description,
-               collection_date AS created_at, moderated_at, content_source
-        FROM poi_events
-        WHERE moderation_status IN ('published', 'auto_approved')
-          AND weekly_newsletter = TRUE
-          AND collection_date >= NOW() - INTERVAL '7 days'
-        UNION ALL
-        SELECT id, 'photo' AS content_type, poi_id, original_filename AS title, caption AS description,
-               created_at, moderated_at, NULL AS content_source
-        FROM photo_submissions
-        WHERE moderation_status IN ('approved', 'auto_approved')
-          AND weekly_newsletter = TRUE
-          AND created_at >= NOW() - INTERVAL '7 days'
-        ORDER BY created_at DESC
-    `);
 
     await client.query(`
       INSERT INTO admin_settings (key, value, updated_at)
       VALUES
         ('moderation_enabled', 'true', CURRENT_TIMESTAMP),
-        ('moderation_auto_approve_enabled', 'true', CURRENT_TIMESTAMP),
-        ('photo_submissions_enabled', 'false', CURRENT_TIMESTAMP)
+        ('moderation_auto_approve_enabled', 'true', CURRENT_TIMESTAMP)
       ON CONFLICT (key) DO NOTHING
     `);
 

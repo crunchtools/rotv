@@ -3,8 +3,8 @@
  * Tests for domain reputation, URL validation, and date confidence penalties
  */
 
-import { describe, test, expect } from 'vitest';
-import { getDomainReputation, evaluateDateGate, evaluateRegionGate, rescoreFromSignals, buildRegionPrompt } from '../../services/moderationService.js';
+import { describe, test, expect, vi } from 'vitest';
+import { getDomainReputation, evaluateDateGate, evaluateRegionGate, rescoreFromSignals, buildRegionPrompt, processPendingItems } from '../../services/moderationService.js';
 
 // Test domain lists (mirrors production config from migration 019)
 const TRUSTED_DOMAINS = [
@@ -239,5 +239,16 @@ describe('rescoreFromSignals (spec 044)', () => {
     const consensus = rescoreFromSignals('news', { jsonLd: ['2026-09-20'], llmVotes: ['2026-09-20'] });
     expect(consensus.date).toBe('2026-09-20');
     expect(consensus.score).toBe(5);
+  });
+});
+
+describe('Moderation sweep', () => {
+  test('looks for news and events only: photos wait for a person', async () => {
+    const pool = { query: vi.fn(async () => ({ rows: [], rowCount: 0 })) };
+    expect(await processPendingItems(pool)).toEqual({ processed: 0 });
+    const sweptTables = pool.query.mock.calls
+      .map(([sql]) => sql.match(/SELECT id FROM (\w+) WHERE moderation_status = 'pending'/)?.[1])
+      .filter(Boolean);
+    expect(sweptTables).toEqual(['poi_news', 'poi_events']);
   });
 });

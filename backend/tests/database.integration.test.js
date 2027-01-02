@@ -307,3 +307,39 @@ describe('Database Query Tests', () => {
     expect(result.rows.length).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('Moderation views', () => {
+  const POI_ID = 998701;
+
+  it('moderation_queue lists the media waiting on places', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`INSERT INTO pois (id, name, poi_roles) VALUES ($1, 'View Test Quarry', '{point}')`, [POI_ID]);
+      await client.query(
+        `INSERT INTO poi_media (id, poi_id, media_type, image_server_asset_id, youtube_url, caption, moderation_status) VALUES
+           ($1, $1, 'image', 'view-test-1', NULL, 'Porch', 'pending'),
+           ($1 + 1, $1, 'youtube', NULL, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', NULL, 'pending'),
+           ($1 + 2, $1, 'image', 'view-test-2', NULL, NULL, 'published')`,
+        [POI_ID]
+      );
+      const waiting = await client.query(
+        'SELECT id, content_type, title, description FROM moderation_queue WHERE poi_id = $1 ORDER BY id', [POI_ID]
+      );
+      expect(waiting.rows).toEqual([
+        { id: POI_ID, content_type: 'photo', title: `image #${POI_ID}`, description: 'Porch' },
+        { id: POI_ID + 1, content_type: 'photo', title: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', description: null }
+      ]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
+  it('no view reads the old photo table', async () => {
+    const views = await pool.query(
+      `SELECT viewname FROM pg_views WHERE schemaname = 'public' AND definition LIKE '%photo_submissions%'`
+    );
+    expect(views.rows).toEqual([]);
+  });
+});

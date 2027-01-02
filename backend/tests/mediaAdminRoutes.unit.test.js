@@ -49,8 +49,8 @@ const MEDIA_ROUTES = [
   'POST /moderation/save',
   'POST /moderation/requeue'
 ];
-// Open to everyone, or to anyone signed in, before this role existed.
-const OPEN_ROUTES = ['GET /activities', 'GET /eras', 'GET /surfaces', 'GET /icons', 'POST /photos/submit'];
+// Open to everyone before this role existed.
+const OPEN_ROUTES = ['GET /activities', 'GET /eras', 'GET /surfaces', 'GET /icons'];
 
 const ROUTES = router.stack.filter(layer => layer.route).flatMap(({ route }) =>
   Object.keys(route.methods).map(method => ({ name: `${method.toUpperCase()} ${route.path}`, method, path: route.path })));

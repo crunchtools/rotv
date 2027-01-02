@@ -3,7 +3,7 @@ import multer from 'multer';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { isAdmin, isAuthenticated, isMediaAdmin, canModerate } from '../middleware/auth.js';
+import { isAdmin, isMediaAdmin, canModerate } from '../middleware/auth.js';
 import { isSecretSetting } from '../utils/settingsRedaction.js';
 import { consolidateFeatures } from '../utils/geojson.js';
 import { TTL_MIN_MINUTES, TTL_MAX_MINUTES } from '../services/emailLogin.js';
@@ -783,7 +783,6 @@ export function createAdminRouter(pool) {
       'moderation_auto_approve_enabled',
       'moderation_date_floor_year',
       'moderation_sweep_batch_size',
-      'photo_submissions_enabled',
       'news_current_window_days',
       'news_history_max_urls',
       'news_history_dry_run_limit',
@@ -4177,58 +4176,6 @@ export function createAdminRouter(pool) {
     } catch (error) {
       logger.error('Error removing URL:', error);
       res.status(500).json({ error: error.message || 'Failed to remove URL' });
-    }
-  });
-
-  const photoUpload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (req, file, cb) => {
-      if (file.mimetype.startsWith('image/')) {
-        cb(null, true);
-      } else {
-        cb(new Error('Only image files are allowed'));
-      }
-    }
-  });
-
-  router.post('/photos/submit', isAuthenticated, photoUpload.single('file'), async (req, res) => {
-    try {
-      const enabledResult = await pool.query(
-        "SELECT value FROM admin_settings WHERE key = 'photo_submissions_enabled'"
-      );
-      const enabled = enabledResult.rows.length && enabledResult.rows[0].value === 'true';
-      if (!enabled) {
-        return res.status(403).json({ error: 'Photo submissions are currently disabled' });
-      }
-
-      const { poi_id, caption } = req.body;
-      if (!req.file || !poi_id) {
-        return res.status(400).json({ error: 'file and poi_id are required' });
-      }
-
-      const uploadResult = await imageServerClient.uploadImage(
-        req.file.buffer,
-        parseInt(poi_id),
-        'submission',
-        req.file.originalname,
-        req.file.mimetype
-      );
-
-      if (!uploadResult.success) {
-        return res.status(500).json({ error: 'Failed to upload image: ' + uploadResult.error });
-      }
-
-      const submissionRow = await pool.query(
-        `INSERT INTO photo_submissions (poi_id, image_server_asset_id, original_filename, submitted_by, caption)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [parseInt(poi_id), uploadResult.assetId, req.file.originalname, req.user.id, caption || null]
-      );
-
-      res.json({ success: true, submissionId: submissionRow.rows[0].id });
-    } catch (error) {
-      logger.error('Error submitting photo:', error);
-      res.status(500).json({ error: 'Failed to submit photo' });
     }
   });
 

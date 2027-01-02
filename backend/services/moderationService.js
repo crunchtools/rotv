@@ -698,16 +698,6 @@ export async function processItem(pool, contentType, contentId, { forceStatus = 
        gatesJson, newPoiId, autoModeratedBy, contentId]
     );
 
-  } else if (contentType === 'photo') {
-    // Photos go straight to manual review — an AI scoring pass isn't worth its cost given
-    // photo_submissions has effectively zero volume. forceStatus (an admin explicitly
-    // approving or rejecting) is still honored.
-    const resolvedStatus = forceStatus || 'pending';
-    await pool.query(
-      `UPDATE photo_submissions SET moderation_status = $1, moderation_processed = true WHERE id = $2`,
-      [resolvedStatus, contentId]
-    );
-    logger.info(`photo #${contentId}: → ${resolvedStatus} (manual review)`);
   }
 }
 
@@ -745,18 +735,14 @@ export async function processPendingItems(pool) {
     `SELECT id FROM poi_events WHERE moderation_status = 'pending' AND moderation_processed = false LIMIT $1`,
     [batchSize]
   );
-  const pendingPhotos = await pool.query(
-    `SELECT id FROM photo_submissions WHERE moderation_status = 'pending' AND moderation_processed = false LIMIT $1`,
-    [batchSize]
-  );
-  const totalPending = pendingNews.rows.length + pendingEvents.rows.length + pendingPhotos.rows.length;
+  const totalPending = pendingNews.rows.length + pendingEvents.rows.length;
 
   if (totalPending === 0) {
     logger.info('Sweep complete: 0 items processed');
     return { processed: 0 };
   }
 
-  logInfo(runId, 'moderation', null, null, `Sweep starting: ${totalPending} unprocessed items (${pendingNews.rows.length} news, ${pendingEvents.rows.length} events, ${pendingPhotos.rows.length} photos)`);
+  logInfo(runId, 'moderation', null, null, `Sweep starting: ${totalPending} unprocessed items (${pendingNews.rows.length} news, ${pendingEvents.rows.length} events)`);
 
   let processed = 0;
   for (const row of pendingNews.rows) {
@@ -776,16 +762,6 @@ export async function processPendingItems(pool) {
     } catch (error) {
       logError(runId, 'moderation', null, null, `Failed to process event #${row.id}: ${error.message}`);
       logger.error(`Failed to process event #${row.id}:`, error.message);
-    }
-  }
-
-  for (const row of pendingPhotos.rows) {
-    try {
-      await processItem(pool, 'photo', row.id, { runId });
-      processed++;
-    } catch (error) {
-      logError(runId, 'moderation', null, null, `Failed to process photo #${row.id}: ${error.message}`);
-      logger.error(`Failed to process photo #${row.id}:`, error.message);
     }
   }
 
