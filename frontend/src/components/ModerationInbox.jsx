@@ -336,7 +336,7 @@ function ModerationInbox({ onCountChange, focusItemId, focusItemTitle, onSelectP
               style={{ ...btnStyle('transparent', '#999', '1px solid #ccc'), fontSize: '0.75rem' }}>Cancel</button>
           </div>
           <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-            {['news', 'event', 'photo'].map(t => (
+            {['news', 'event'].map(t => (
               <button key={t} onClick={() => { setCreating(t); setCreateFields({}); }}
                 style={filterBtn(creating === t)}>
                 {t.charAt(0).toUpperCase() + t.slice(1)}

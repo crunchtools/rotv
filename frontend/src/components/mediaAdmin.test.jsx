@@ -140,6 +140,10 @@ describe('the media admin queue', () => {
     await screen.findByText('No pending items.');
     expect(screen.getByRole('button', { name: '+ Create' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'News' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Create' }));
+    expect(screen.getByRole('button', { name: 'Event' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Photo' })).toBeNull();
   });
 
   it('opens the waiting photo itself, with its place named and the controls on it', async () => {
