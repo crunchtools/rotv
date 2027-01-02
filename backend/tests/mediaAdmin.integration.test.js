@@ -118,6 +118,20 @@ describe('a signed-in media admin', () => {
     expect(place).toEqual({ name: 'Media Admin Test Quarry', moderation_status: 'pending' });
   });
 
+  // The server under test has no image server, so it can never delete a file.
+  it.each([
+    ['from the place', id => `/api/pois/${poiId}/media/${id}`],
+    ['from the queue', id => `/api/admin/poi-media/${id}?permanent=true`]
+  ])('is told when a photo\'s file cannot be deleted %s, and the photo stays', async (_where, url) => {
+    const { rows: [{ id }] } = await pool.query(
+      `INSERT INTO poi_media (poi_id, media_type, image_server_asset_id, role, moderation_status)
+       VALUES ($1, 'image', 'a3124-no-such-file', 'gallery', 'pending') RETURNING id`, [poiId]);
+    const { body } = await mediaAdmin.delete(url(id)).expect(502);
+    expect(body).toEqual({ error: 'The image server could not delete the file' });
+    expect(await mediaRow(id)).toMatchObject({ image_server_asset_id: 'a3124-no-such-file' });
+    await pool.query('DELETE FROM poi_media WHERE id = $1', [id]);
+  });
+
   it('shows a signed-out visitor every queue decision at once', async () => {
     const { body: { media_id: id } } = await viewer.post(`/api/pois/${poiId}/media`).send(YOUTUBE).expect(200);
     // Reading also fills the server's cache, so each step starts from a cached answer.

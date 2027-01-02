@@ -3,6 +3,7 @@ import ImageUploader from '../ImageUploader';
 import RoleEditor from '../RoleEditor';
 import GeoJSONUploader from '../GeoJSONUploader';
 import { EditableCellSignal } from './CellSignal';
+import { saveMainImage } from '../../utils/mainImage';
 
 function EditView({ destination, editedData, setEditedData, onSave, onCancel, onDelete, saving, deleting, onPreviewCoordsChange, isNewPOI, isNewOrganization, _onImageUpdate, isLinearFeature, showImage }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -40,31 +41,12 @@ function EditView({ destination, editedData, setEditedData, onSave, onCancel, on
     }
 
     try {
-      if (pendingImage) {
-        if (pendingImage.deleted) {
-          await fetch(`/api/admin/pois/${destination.id}/image`, {
-            method: 'DELETE',
-            credentials: 'include'
-          });
-        } else if (pendingImage.data) {
-          const endpoint = `/api/admin/pois/${destination.id}/image-base64`;
-          await fetch(endpoint, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              imageData: pendingImage.data,
-              mimeType: pendingImage.mimeType
-            })
-          });
-        }
-        setPendingImage(null);
-      }
+      await saveMainImage(destination.id, pendingImage);
+      setPendingImage(null);
 
       await onSave();
     } catch (err) {
       alert(`Error processing image: ${err.message}`);
-      throw err;
     }
   };
 

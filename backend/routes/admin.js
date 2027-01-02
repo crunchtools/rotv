@@ -1924,16 +1924,17 @@ export function createAdminRouter(pool) {
             imageServerAssetId = uploadResponse.assetId;
             logger.info(`Uploaded image to image server: ${imageServerAssetId}`);
           } else {
-            logger.warn(`Failed to upload to image server (non-fatal):`, uploadResponse.error);
+            logger.error(`Main image of POI ${id} not saved:`, uploadResponse.error);
           }
         } catch (uploadError) {
-          logger.warn(`Failed to upload image to image server (non-fatal):`, uploadError.message);
+          logger.error(`Main image of POI ${id} not saved:`, uploadError.message);
         }
       }
 
-      if (imageServerAssetId) {
-        await swapPrimaryMedia(pool, id, imageServerAssetId, req.user.id);
+      if (!imageServerAssetId) {
+        return res.status(502).json({ error: 'The image server could not save the image' });
       }
+      await swapPrimaryMedia(pool, id, imageServerAssetId, req.user.id);
 
       logger.info(`Admin ${req.user.email} uploaded image for POI ${id}`);
       res.json({
@@ -1998,16 +1999,17 @@ export function createAdminRouter(pool) {
             imageServerAssetId = uploadResponse.assetId;
             logger.info(`Uploaded image to image server: ${imageServerAssetId}`);
           } else {
-            logger.warn(`Failed to upload to image server (non-fatal):`, uploadResponse.error);
+            logger.error(`Main image of POI ${id} not saved:`, uploadResponse.error);
           }
         } catch (uploadError) {
-          logger.warn('Failed to upload to image server (non-fatal):', uploadError.message);
+          logger.error(`Main image of POI ${id} not saved:`, uploadError.message);
         }
       }
 
-      if (imageServerAssetId) {
-        await swapPrimaryMedia(pool, id, imageServerAssetId, req.user.id);
+      if (!imageServerAssetId) {
+        return res.status(502).json({ error: 'The image server could not save the image' });
       }
+      await swapPrimaryMedia(pool, id, imageServerAssetId, req.user.id);
 
       logger.info(`Admin ${req.user.email} uploaded image for POI ${id}`);
       res.json({
@@ -4877,8 +4879,8 @@ export function createAdminRouter(pool) {
       const { permanent } = req.query;
 
       if (permanent === 'true') {
-        // Fix: image server delete BEFORE DB delete — if IS fails we throw (retryable);
-        // reverse order would leak unmanageable orphaned files. (Gemini review PR #182)
+        // Fix: image server delete BEFORE DB delete — if IS fails we answer with an error
+        // (retryable); reverse order would leak unmanageable orphaned files. (Gemini review PR #182)
         const mediaResult = await pool.query(
           'SELECT * FROM poi_media WHERE id = $1',
           [id]
@@ -4892,7 +4894,11 @@ export function createAdminRouter(pool) {
 
         if (media.image_server_asset_id) {
           const imageServerClient = (await import('../services/imageServerClient.js')).default;
-          await imageServerClient.deleteAsset(media.image_server_asset_id);
+          const deletion = await imageServerClient.deleteAsset(media.image_server_asset_id);
+          if (!deletion.success) {
+            logger.error(`File ${media.image_server_asset_id} of media ${id} not deleted:`, deletion.error);
+            return res.status(502).json({ error: 'The image server could not delete the file' });
+          }
         }
 
         await pool.query('DELETE FROM poi_media WHERE id = $1', [id]);

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
-vi.mock('../ImageUploader', () => ({ default: () => null }));
+vi.mock('../ImageUploader', () => ({
+  default: ({ onPendingImageChange }) => <button onClick={() => onPendingImageChange({ deleted: true })}>Delete photo</button>
+}));
 vi.mock('../RoleEditor', () => ({ default: () => null }));
 vi.mock('../GeoJSONUploader', () => ({ default: () => null }));
 vi.mock('./CellSignal', () => ({ EditableCellSignal: () => null }));
@@ -91,5 +93,29 @@ describe('EditView AI research', () => {
     expect(screen.getByRole('link', { name: 'John Brown Monument history' }).getAttribute('href')).toBe('https://example.org/monument');
     expect(screen.getByText('Could not read (1)')).toBeTruthy();
     expect(screen.getByText('https://example.org/gone — HTTP 404')).toBeTruthy();
+  });
+});
+
+describe('EditView photo changes', () => {
+  const saveWithoutPhoto = async (answer) => {
+    vi.stubGlobal('alert', vi.fn());
+    fetch.mockImplementation(async (url) => (url.endsWith('/image') ? answer : { ok: true, json: async () => [] }));
+    const onSave = vi.fn();
+    render(<EditView destination={monument} editedData={monument} setEditedData={vi.fn()} onSave={onSave} onCancel={vi.fn()} onDelete={vi.fn()} showImage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete photo' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Save/ })));
+    return onSave;
+  };
+
+  it('shows why a photo was not deleted and does not go on to save', async () => {
+    const onSave = await saveWithoutPhoto({ ok: false, status: 502, json: async () => ({ error: 'The image server could not delete the image' }) });
+    expect(alert.mock.calls).toEqual([['Error processing image: The image server could not delete the image']]);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('saves when there was no photo left to delete', async () => {
+    const onSave = await saveWithoutPhoto({ ok: false, status: 404, json: async () => ({ error: 'Place has no main image' }) });
+    expect(alert).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 });
