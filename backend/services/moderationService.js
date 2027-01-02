@@ -1144,6 +1144,28 @@ export async function getPendingCount(pool, contentType = null) {
   return parseInt(countRow.rows[0].count);
 }
 
+/**
+ * Count every item by type and moderation status. Photos are the media on a place, videos included,
+ * as in the queue.
+ * @param {import('pg').Pool} pool
+ * @returns {Promise<Array<{content_type: string, moderation_status: string, count: string}>>}
+ */
+export async function getStatusCounts(pool) {
+  const statusCounts = await pool.query(`
+    SELECT content_type, moderation_status, COUNT(*) AS count
+    FROM (
+      SELECT 'news' AS content_type, moderation_status FROM poi_news
+      UNION ALL
+      SELECT 'event', moderation_status FROM poi_events
+      UNION ALL
+      SELECT 'photo', moderation_status FROM poi_media
+    ) AS items
+    GROUP BY content_type, moderation_status
+    ORDER BY content_type, moderation_status
+  `);
+  return statusCounts.rows;
+}
+
 export async function getItemDetail(pool, contentType, contentId) {
   const queryMap = {
     news: `SELECT n.*, p.name as poi_name,
