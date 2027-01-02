@@ -28,14 +28,18 @@ fi
 strip() { grep -vE '^[[:space:]]*#' | grep -vE '^[[:space:]]*$'; }
 
 committed="$(strip < "$lock")"
-# `|| true` so a failed export can't abort before the emptiness guard below turns
-# it into a clear failure rather than an exit that looks like a match.
-fresh="$(cd image-server && uv export --frozen --no-dev --no-emit-project --format requirements-txt 2>/dev/null | strip || true)"
-
-if [ -z "$committed" ] || [ -z "$fresh" ]; then
-  echo "check-image-deps: empty lock export (committed or fresh) -- cannot verify" >&2
+if [ -z "$committed" ]; then
+  echo "check-image-deps: $lock is empty -- cannot verify" >&2
   exit 1
 fi
+
+# Let uv's own errors reach stderr, and fail the check with a clear message if the
+# export itself fails, rather than swallowing it into a false "out of sync".
+if ! fresh_raw="$(cd image-server && uv export --frozen --no-dev --no-emit-project --format requirements-txt)"; then
+  echo "check-image-deps: 'uv export' failed (its error is above)" >&2
+  exit 1
+fi
+fresh="$(printf '%s\n' "$fresh_raw" | strip)"
 
 if [ "$committed" != "$fresh" ]; then
   echo "check-image-deps: $lock is out of sync with image-server/uv.lock." >&2
