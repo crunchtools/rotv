@@ -147,6 +147,66 @@ export async function swapPrimaryMedia(pool, poiId, assetId, userId) {
 }
 
 /**
+ * Replace a POI's primary image: upload the new file FIRST so a failed upload
+ * leaves the old photo in place, then point the database at the new asset, then
+ * delete the old file. Which asset is primary comes from poi_media, not the
+ * image server, so an older gallery photo the image server still calls primary
+ * is never deleted.
+ *
+ * @returns {Promise<{status: number, body: object}>}
+ */
+async function replacePrimaryImage(pool, poiId, buffer, mimeType, filename, userId) {
+  if (!imageServerClient.initialized) {
+    return { status: 502, body: { error: 'The image server could not save the image' } };
+  }
+
+  // The database says which asset is the current primary; the image server may
+  // still call an older gallery photo primary.
+  const { rows: oldPrimary } = await pool.query(
+    `SELECT image_server_asset_id AS asset_id FROM poi_media
+     WHERE poi_id = $1 AND role = 'primary' AND image_server_asset_id IS NOT NULL`,
+    [poiId]
+  );
+
+  let imageServerAssetId = null;
+  try {
+    const uploadResponse = await imageServerClient.uploadImage(buffer, poiId, 'primary', filename, mimeType);
+    if (uploadResponse.success) {
+      imageServerAssetId = uploadResponse.assetId;
+      logger.info(`Uploaded image to image server: ${imageServerAssetId}`);
+    } else {
+      logger.error(`Main image of POI ${poiId} not saved:`, uploadResponse.error);
+    }
+  } catch (uploadError) {
+    logger.error(`Main image of POI ${poiId} not saved:`, uploadError.message);
+  }
+
+  // Upload failed: the old photo is untouched, so the place keeps it.
+  if (!imageServerAssetId) {
+    return { status: 502, body: { error: 'The image server could not save the image' } };
+  }
+
+  await swapPrimaryMedia(pool, poiId, imageServerAssetId, userId);
+
+  // New asset is live in the database; now drop the old file. A failure here
+  // only orphans a file — the new photo already stands — so it is logged, not fatal.
+  for (const { asset_id: oldAssetId } of oldPrimary) {
+    if (oldAssetId === imageServerAssetId) continue;
+    const deletion = await imageServerClient.deleteAsset(oldAssetId);
+    if (deletion && deletion.success === false) {
+      logger.warn(`Old main image ${oldAssetId} of POI ${poiId} not deleted:`, deletion.error);
+    } else {
+      logger.info(`Deleted old image server asset: ${oldAssetId}`);
+    }
+  }
+
+  return {
+    status: 200,
+    body: { success: true, message: 'Image uploaded successfully', image_server_asset_id: imageServerAssetId }
+  };
+}
+
+/**
  * Routes under /api/admin. A route that changes a place's media drops its cached
  * copy itself, through utils/mosaicCache.js.
  *
@@ -1902,45 +1962,18 @@ export function createAdminRouter(pool) {
 
       const poi = poiCheck.rows[0];
 
-      let imageServerAssetId = null;
-      if (imageServerClient.initialized) {
-        try {
-          const existingAsset = await imageServerClient.getPrimaryAsset(id);
-          if (existingAsset) {
-            await imageServerClient.deleteAsset(existingAsset.id);
-            logger.info(`Deleted old image server asset: ${existingAsset.id}`);
-          }
+      const ext = req.file.mimetype.split('/')[1];
+      const sanitizedName = poi.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const filename = `${sanitizedName}-${Date.now()}.${ext}`;
 
-          const ext = req.file.mimetype.split('/')[1];
-          const sanitizedName = poi.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-          const filename = `${sanitizedName}-${Date.now()}.${ext}`;
+      const result = await replacePrimaryImage(
+        pool, id, req.file.buffer, req.file.mimetype, filename, req.user.id
+      );
 
-          const uploadResponse = await imageServerClient.uploadImage(
-            req.file.buffer, id, 'primary', filename, req.file.mimetype
-          );
-
-          if (uploadResponse.success) {
-            imageServerAssetId = uploadResponse.assetId;
-            logger.info(`Uploaded image to image server: ${imageServerAssetId}`);
-          } else {
-            logger.error(`Main image of POI ${id} not saved:`, uploadResponse.error);
-          }
-        } catch (uploadError) {
-          logger.error(`Main image of POI ${id} not saved:`, uploadError.message);
-        }
+      if (result.status === 200) {
+        logger.info(`Admin ${req.user.email} uploaded image for POI ${id}`);
       }
-
-      if (!imageServerAssetId) {
-        return res.status(502).json({ error: 'The image server could not save the image' });
-      }
-      await swapPrimaryMedia(pool, id, imageServerAssetId, req.user.id);
-
-      logger.info(`Admin ${req.user.email} uploaded image for POI ${id}`);
-      res.json({
-        success: true,
-        message: 'Image uploaded successfully',
-        image_server_asset_id: imageServerAssetId
-      });
+      res.status(result.status).json(result.body);
     } catch (error) {
       logger.error('Error uploading POI image:', error);
       if (error.message?.includes('Invalid file type')) {
@@ -1977,45 +2010,16 @@ export function createAdminRouter(pool) {
 
       const poi = poiCheck.rows[0];
 
-      let imageServerAssetId = null;
-      if (imageServerClient.initialized) {
-        try {
-          const existingAsset = await imageServerClient.getPrimaryAsset(id);
-          if (existingAsset) {
-            await imageServerClient.deleteAsset(existingAsset.id);
-            logger.info(`Deleted old image server asset: ${existingAsset.id}`);
-          }
+      const ext = mimeType.split('/')[1];
+      const sanitizedName = poi.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const filename = `${sanitizedName}-${Date.now()}.${ext}`;
 
-          const ext = mimeType.split('/')[1];
-          const sanitizedName = poi.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-          const filename = `${sanitizedName}-${Date.now()}.${ext}`;
+      const result = await replacePrimaryImage(pool, id, buffer, mimeType, filename, req.user.id);
 
-          const uploadResponse = await imageServerClient.uploadImage(
-            buffer, id, 'primary', filename, mimeType
-          );
-
-          if (uploadResponse.success) {
-            imageServerAssetId = uploadResponse.assetId;
-            logger.info(`Uploaded image to image server: ${imageServerAssetId}`);
-          } else {
-            logger.error(`Main image of POI ${id} not saved:`, uploadResponse.error);
-          }
-        } catch (uploadError) {
-          logger.error(`Main image of POI ${id} not saved:`, uploadError.message);
-        }
+      if (result.status === 200) {
+        logger.info(`Admin ${req.user.email} uploaded image for POI ${id}`);
       }
-
-      if (!imageServerAssetId) {
-        return res.status(502).json({ error: 'The image server could not save the image' });
-      }
-      await swapPrimaryMedia(pool, id, imageServerAssetId, req.user.id);
-
-      logger.info(`Admin ${req.user.email} uploaded image for POI ${id}`);
-      res.json({
-        success: true,
-        message: 'Image uploaded successfully',
-        image_server_asset_id: imageServerAssetId
-      });
+      res.status(result.status).json(result.body);
     } catch (error) {
       logger.error('Error uploading POI image:', error);
       res.status(500).json({ error: 'Failed to upload image' });

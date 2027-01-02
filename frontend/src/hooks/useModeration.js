@@ -58,6 +58,9 @@ export default function useModeration({ onItemsChanged, onCountChange } = {}) {
             window.dispatchEvent(new CustomEvent('poi-updated', { detail: { poiId: item.poi_id } }));
           }
         }
+      } else {
+        const err = await response.json();
+        notify('error', err.error || `Failed to ${action} ${type} #${id}`);
       }
     } catch (err) { notify('error', err.message); }
   };
@@ -293,6 +296,9 @@ export default function useModeration({ onItemsChanged, onCountChange } = {}) {
         photoPoiIds.forEach(poiId => {
           window.dispatchEvent(new CustomEvent('poi-media-updated', { detail: { poiId } }));
         });
+      } else {
+        const err = await response.json();
+        notify('error', err.error || 'Failed to approve items');
       }
     } catch (err) { notify('error', err.message); }
   };
